@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/service-screen",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Screen observation service contracts",
+  "exports": "./src/index.ts"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/service-speech",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Speech capability service contracts",
+  "exports": "./src/index.ts"
+}

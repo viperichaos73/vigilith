@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/event-detector",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Meaningful event detection contracts",
+  "exports": "./src/index.ts"
+}

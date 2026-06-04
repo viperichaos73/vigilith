@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared provider-neutral Vigilith contracts",
+  "exports": "./src/index.ts"
+}

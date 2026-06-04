@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/action-router",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Authorized action dispatch contracts",
+  "exports": "./src/index.ts"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/adapter-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Model Context Protocol adapter contracts",
+  "exports": "./src/index.ts"
+}

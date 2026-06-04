@@ -1,0 +1,11 @@
+{
+  "name": "@vigilith/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Provider-neutral foundational types and utilities",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "test": "tsc --project tsconfig.json --noEmit && node --test test/*.test.mjs"
+  }
+}

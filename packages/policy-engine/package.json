@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/policy-engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Permission and risk evaluation contracts",
+  "exports": "./src/index.ts"
+}

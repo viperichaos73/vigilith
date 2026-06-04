@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/adapter-home-assistant",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Unofficial Home Assistant compatibility adapter contract",
+  "exports": "./src/index.ts"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/adapter-hermes",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Unofficial Hermes compatibility adapter contract",
+  "exports": "./src/index.ts"
+}

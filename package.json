@@ -1,0 +1,15 @@
+{
+  "name": "vigilith",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Zero-prompt ambient AI agent monorepo",
+  "license": "MIT",
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "build": "pnpm typecheck",
+    "typecheck": "tsc --project tsconfig.base.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}

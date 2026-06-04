@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/memory",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Scoped and retention-aware memory contracts",
+  "exports": "./src/index.ts"
+}

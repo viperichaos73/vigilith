@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/service-vision",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vision capability service contracts",
+  "exports": "./src/index.ts"
+}

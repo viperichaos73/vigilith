@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/service-token-monitor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API token balance monitoring contracts",
+  "exports": "./src/index.ts"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@vigilith/adapter-open-interpreter",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Unofficial Open Interpreter external-process adapter contract",
+  "exports": "./src/index.ts"
+}
