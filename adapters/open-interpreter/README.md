@@ -17,3 +17,17 @@ high-risk package intentionally contains only Vigilith-owned interfaces.
 
 Every execution request must carry current Vigilith authorization. This
 adapter is not endorsed by or affiliated with the upstream project.
+
+## Current Behavior
+
+`MockOpenInterpreterExternalAdapter` returns `dry_run` for run and cancellation
+requests. It does not start a process, execute shell commands, contact a
+service, read tokens, transmit input, or retain input. Any future real request
+must pass through the Vigilith policy engine immediately before execution;
+dangerous requests must be blocked or require confirmation.
+
+Its capability manifest declares critical external-runtime proposals,
+mandatory confirmation, a `dry_run_only` execution contract with
+`realExecutionAvailable: false`, a mock-only data boundary, and no policy
+bypass. Execution requests accept redacted input summaries only, never raw
+prompts, code, shell commands, files, credentials, tokens, or ambient context.

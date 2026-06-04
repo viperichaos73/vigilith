@@ -4,5 +4,12 @@
   "private": true,
   "type": "module",
   "description": "Authorized action dispatch contracts",
-  "exports": "./src/index.ts"
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@vigilith/actions": "workspace:*",
+    "@vigilith/policy-engine": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
 }

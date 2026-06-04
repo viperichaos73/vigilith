@@ -1,0 +1,19 @@
+{
+  "name": "@vigilith/integration-contract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Synthetic end-to-end contract tests for consent-first integration",
+  "dependencies": {
+    "@vigilith/action-router": "workspace:*",
+    "@vigilith/actions": "workspace:*",
+    "@vigilith/context-engine": "workspace:*",
+    "@vigilith/event-detector": "workspace:*",
+    "@vigilith/perception": "workspace:*",
+    "@vigilith/policy-engine": "workspace:*",
+    "@vigilith/ui": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

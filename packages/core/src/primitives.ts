@@ -5,7 +5,7 @@ export type Sensitivity =
   | "public"
   | "personal"
   | "sensitive"
-  | "highly-sensitive";
+  | "highly_sensitive";
 
 export interface Provenance {
   source: string;

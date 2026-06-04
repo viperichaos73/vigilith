@@ -1,10 +1,32 @@
+import { createMockOnlyAdapterManifest } from "@vigilith/actions";
+import type { AdapterCapabilityManifest } from "@vigilith/actions";
+
 export interface ScreenpipeObservation {
-  id: string;
-  observedAt: string;
-  kind: "screen" | "audio";
-  summary: string;
+  readonly id: string;
+  readonly observedAt: string;
+  readonly kind: "screen" | "audio";
+  readonly summary: string;
 }
 
 export interface ScreenpipeAdapter {
-  query(since: string): Promise<ScreenpipeObservation[]>;
+  getCapabilityManifest(): AdapterCapabilityManifest;
+  query(since: string): Promise<readonly ScreenpipeObservation[]>;
+}
+
+export const screenpipeCapabilityManifest: AdapterCapabilityManifest = {
+  ...createMockOnlyAdapterManifest({
+    adapterId: "screenpipe",
+    supportedActionKinds: ["sensitive_observation.query"],
+    riskFloor: "high",
+  }),
+};
+
+export class MockScreenpipeAdapter implements ScreenpipeAdapter {
+  getCapabilityManifest(): AdapterCapabilityManifest {
+    return screenpipeCapabilityManifest;
+  }
+
+  async query(_since: string): Promise<readonly ScreenpipeObservation[]> {
+    return [];
+  }
 }

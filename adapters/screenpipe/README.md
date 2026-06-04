@@ -18,3 +18,16 @@ contracts only.
 
 The adapter must minimize observations for a declared purpose and preserve
 provenance. It is not endorsed by or affiliated with the upstream project.
+
+## Current Behavior
+
+`MockScreenpipeAdapter` always returns an empty observation list. It does not
+capture, query, read, retain, or transmit real screen or audio data. Any future
+observation access requires visible user consent, active permissions, purpose
+limitation, and documented retention.
+
+Its capability manifest declares sensitive-observation queries, mandatory
+confirmation, a `dry_run_only` execution contract with
+`realExecutionAvailable: false`, a mock-only data boundary, and no policy
+bypass. Any future query inputs must remain purpose-scoped metadata, not raw
+screen, audio, OCR, transcript, or device-state content.

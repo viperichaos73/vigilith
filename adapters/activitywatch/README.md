@@ -17,3 +17,16 @@ only.
 
 It does not own attention inference or permissions. It is not endorsed by or
 affiliated with the upstream project.
+
+## Current Behavior
+
+`MockActivityWatchAdapter` always returns an empty event list. It does not
+connect to ActivityWatch, read real activity, retain data, or transmit data.
+Any future observation access requires active permissions, purpose limitation,
+and documented retention.
+
+Its capability manifest declares activity-metadata queries, mandatory
+confirmation, a `dry_run_only` execution contract with
+`realExecutionAvailable: false`, a mock-only data boundary, and no policy
+bypass. Any future query inputs must remain purpose-scoped metadata, not raw
+sensitive activity content.

@@ -4,7 +4,6 @@ import type {
   Brand,
   JsonValue,
   Result,
-  RiskLevel,
   SerializableError,
   Timestamp,
   VigilithId,
@@ -38,7 +37,6 @@ const json: JsonValue = {
   values: [null, true, 1, "text"],
 };
 
-const risk: RiskLevel = "critical";
 const customId = "custom-1" as Brand<string, "CustomId">;
 
 // @ts-expect-error Unbranded strings must not be accepted as Vigilith IDs.
@@ -47,17 +45,12 @@ const invalidId: VigilithId = "event-2";
 // @ts-expect-error Undefined is not a JSON value.
 const invalidJson: JsonValue = undefined;
 
-// @ts-expect-error Risk levels are a closed set.
-const invalidRisk: RiskLevel = "unknown";
-
 void [
   okResult,
   errResult,
   error,
   json,
-  risk,
   customId,
   invalidId,
   invalidJson,
-  invalidRisk,
 ];

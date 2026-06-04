@@ -1,6 +1,6 @@
 export type { Brand, Timestamp, VigilithId } from "./brand.js";
 export type { SerializableError } from "./error.js";
-export type { AgentEvent, RiskLevel } from "./event.js";
+export type { AgentEvent } from "./event.js";
 export type {
   JsonArray,
   JsonObject,

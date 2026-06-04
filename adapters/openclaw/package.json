@@ -4,5 +4,8 @@
   "private": true,
   "type": "module",
   "description": "Unofficial OpenClaw compatibility adapter contract",
-  "exports": "./src/index.ts"
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@vigilith/actions": "workspace:*"
+  }
 }

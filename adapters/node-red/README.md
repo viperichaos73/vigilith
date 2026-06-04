@@ -17,3 +17,16 @@ instance. This package contains Vigilith-owned contracts only.
 
 The adapter must route action-like flow invocations through Vigilith policy
 authorization. It is not endorsed by or affiliated with the upstream project.
+
+## Current Behavior
+
+`MockNodeRedAdapter` lists no flows and returns `dry_run` for invocations. It
+does not connect to Node-RED, invoke a flow, read tokens, transmit payloads, or
+retain payloads. Every future real invocation must pass through the Vigilith
+policy engine immediately before execution.
+
+Its capability manifest declares high-risk flow proposals, mandatory
+confirmation, a `dry_run_only` execution contract with
+`realExecutionAvailable: false`, a mock-only data boundary, and no policy
+bypass. Flow invocation requests accept redacted input summaries only, never
+raw payloads, credentials, or tokens.

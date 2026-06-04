@@ -8,7 +8,7 @@ package boundaries.
 - Represent explicit success and failure with `Result`, `Ok`, and `Err`.
 - Define JSON-safe values and serializable error metadata.
 - Provide branded timestamp and identifier types.
-- Define the base agent event contract and shared risk levels.
+- Define the base agent event contract.
 
 ## Trust Boundary
 
@@ -27,9 +27,10 @@ payloads, before logging, persistence, or remote transmission.
 - `Result<T, E>`, `Ok(value)`, and `Err(error)`
 - `JsonPrimitive`, `JsonArray`, `JsonObject`, and `JsonValue`
 - `Brand<K, T>`, `Timestamp`, and `VigilithId`
-- `AgentEvent<TType, TPayload>` and `RiskLevel`
+- `AgentEvent<TType, TPayload>`
 - `SerializableError`
 
-All public APIs are exported from `src/index.ts`. Domain-specific contracts,
-provider integrations, policy decisions, sensor capture, and action execution
-belong in their owning packages.
+All public APIs are exported from `src/index.ts`. Risk, sensitivity, boundary,
+impact, and policy-outcome vocabularies belong in `@vigilith/permissions`.
+Domain-specific contracts, provider integrations, policy decisions, sensor
+capture, and action execution belong in their owning packages.

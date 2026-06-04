@@ -12,25 +12,66 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
 
-  adapters/activitywatch: {}
+  adapters/activitywatch:
+    dependencies:
+      '@vigilith/actions':
+        specifier: workspace:*
+        version: link:../../packages/actions
 
-  adapters/hermes: {}
+  adapters/hermes:
+    dependencies:
+      '@vigilith/actions':
+        specifier: workspace:*
+        version: link:../../packages/actions
 
-  adapters/home-assistant: {}
+  adapters/home-assistant:
+    dependencies:
+      '@vigilith/actions':
+        specifier: workspace:*
+        version: link:../../packages/actions
 
-  adapters/mcp: {}
+  adapters/mcp:
+    dependencies:
+      '@vigilith/actions':
+        specifier: workspace:*
+        version: link:../../packages/actions
 
-  adapters/node-red: {}
+  adapters/node-red:
+    dependencies:
+      '@vigilith/actions':
+        specifier: workspace:*
+        version: link:../../packages/actions
 
-  adapters/open-interpreter: {}
+  adapters/open-interpreter:
+    dependencies:
+      '@vigilith/actions':
+        specifier: workspace:*
+        version: link:../../packages/actions
 
-  adapters/openclaw: {}
+  adapters/openclaw:
+    dependencies:
+      '@vigilith/actions':
+        specifier: workspace:*
+        version: link:../../packages/actions
 
-  adapters/screenpipe: {}
+  adapters/screenpipe:
+    dependencies:
+      '@vigilith/actions':
+        specifier: workspace:*
+        version: link:../../packages/actions
 
   apps/desktop: {}
 
-  packages/action-router: {}
+  packages/action-router:
+    dependencies:
+      '@vigilith/actions':
+        specifier: workspace:*
+        version: link:../actions
+      '@vigilith/policy-engine':
+        specifier: workspace:*
+        version: link:../policy-engine
+
+  packages/actions: {}
 
   packages/context-engine: {}
 
@@ -40,11 +81,43 @@ importers:
 
   packages/event-detector: {}
 
+  packages/integration-contract:
+    dependencies:
+      '@vigilith/action-router':
+        specifier: workspace:*
+        version: link:../action-router
+      '@vigilith/actions':
+        specifier: workspace:*
+        version: link:../actions
+      '@vigilith/context-engine':
+        specifier: workspace:*
+        version: link:../context-engine
+      '@vigilith/event-detector':
+        specifier: workspace:*
+        version: link:../event-detector
+      '@vigilith/perception':
+        specifier: workspace:*
+        version: link:../perception
+      '@vigilith/policy-engine':
+        specifier: workspace:*
+        version: link:../policy-engine
+      '@vigilith/ui':
+        specifier: workspace:*
+        version: link:../ui
+
   packages/memory: {}
 
   packages/perception: {}
 
-  packages/policy-engine: {}
+  packages/permissions: {}
+
+  packages/policy-engine:
+    dependencies:
+      '@vigilith/permissions':
+        specifier: workspace:*
+        version: link:../permissions
+
+  packages/shared: {}
 
   packages/ui: {}
 

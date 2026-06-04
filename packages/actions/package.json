@@ -1,0 +1,11 @@
+{
+  "name": "@vigilith/actions",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Provider-neutral action execution contracts and safe test doubles",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

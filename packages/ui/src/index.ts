@@ -1,15 +1,29 @@
-export interface ConfirmationPrompt {
-  id: string;
-  title: string;
-  explanation: string;
-  risk: "low" | "medium" | "high" | "unknown";
-  consequences: string[];
-  expiresAt?: string;
-}
-
-export interface AmbientStatus {
-  paused: boolean;
-  activeSources: string[];
-  pendingConfirmations: number;
-  lastActivityAt?: string;
-}
+export { mockUiState } from "./mock-state.ts";
+export { policyOutcomeToAuditOutcome } from "./view-models.ts";
+export type {
+  AmbientMode,
+  AmbientStatusModel,
+  AuditLogItem,
+  AuditOutcome,
+  AuditTimelineModel,
+  ConsentState,
+  ConsentStatus,
+  CoreRiskLevel,
+  CoreSensitivityLevel,
+  ContextOmissionModel,
+  ContextSnapshotModel,
+  DryRunActionModel,
+  InterventionSuggestionModel,
+  PermissionGrantUsageModel,
+  PolicyAuditOutcome,
+  PermissionPanelModel,
+  PermissionPromptModel,
+  PermissionPromptState,
+  PolicyDecisionModel,
+  PolicyOutcome,
+  SafetyBoundaryModel,
+  UiIntent,
+  UiIntentSink,
+  UiRiskLevel,
+  UiStateModel,
+} from "./view-models.ts";

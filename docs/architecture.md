@@ -14,29 +14,62 @@ services + adapters
                                                      v
                                                 policy-engine
                                                      |
-                                      deny / ask / allow
+                        blocked / requires_confirmation / allowed
                                                      |
                                                      v
-                                               action-router
+                                          dry-run action-router
 ```
 
 The desktop app will host user-visible consent, status, confirmation, and
 audit interfaces. Memory is available to context and decision components only
 through explicit scopes and retention rules.
 
+Audit UI may display policy outcomes with friendlier timeline labels such as
+`asked` or `denied`, but the policy boundary uses only
+`blocked`, `requires_confirmation`, and `allowed`. Presentation labels are not
+authorization outcomes.
+
 ## Boundaries
 
 - `packages/core` contains shared provider-neutral contracts.
-- `packages/perception` normalizes raw observations into bounded signals.
+- `packages/perception` normalizes caller-supplied synthetic observations into
+  bounded summaries and metadata. Payload references are omitted by default.
 - `packages/event-detector` detects meaningful changes or situations.
-- `packages/context-engine` assembles relevant, minimized context.
+- `packages/context-engine` assembles relevant, minimized context snapshots
+  from summaries and metadata only.
 - `packages/decision-engine` proposes whether and how to intervene.
 - `packages/policy-engine` is the mandatory authorization boundary.
 - `packages/memory` stores and retrieves scoped, retention-aware memories.
-- `packages/action-router` dispatches authorized actions.
+- `packages/actions` defines provider-neutral action proposals, mock-only
+  adapter manifests, and dry-run result contracts.
+- `packages/action-router` maps proposals through a policy gate and records
+  dry-run results. It never performs real actions and preserves
+  `executed: false`.
 - `packages/ui` defines framework-neutral interaction models.
 - `services` expose local sensing or capability contracts.
 - `adapters` isolate external systems and protocols.
+
+## Synthetic E2E Contract
+
+The current integration branch includes a minimal synthetic flow:
+
+```text
+mock permission grant
+ -> synthetic observation
+ -> event candidate
+ -> minimized context snapshot
+ -> action proposal
+ -> policy evaluation
+ -> dry-run action result
+ -> UI/audit model
+```
+
+The flow is fixture-only. It does not read a real screen, microphone, camera,
+message, token balance, device state, external service, or desktop framework.
+It does not write raw screen/message/audio/credential/token/full-prompt data.
+`shouldInterrupt` is only a suggestion; it cannot authorize an action.
+Every action proposal must pass through the policy engine or a fail-closed
+policy-gate adapter before the dry-run router records a result.
 
 ## Adapter Policy
 
@@ -53,5 +86,6 @@ integrations implement contracts exposed by provider-neutral packages.
 
 ## Current State
 
-All implementations are placeholders. No real observation, storage, model
-invocation, or action execution occurs yet.
+All implementations are placeholders, mocks, or dry-run contracts. No real
+observation, storage, model invocation, external I/O, desktop integration, or
+action execution occurs yet.

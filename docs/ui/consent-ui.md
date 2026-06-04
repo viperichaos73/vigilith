@@ -1,0 +1,42 @@
+# Consent UI
+
+Consent UI makes each capability grant visible, understandable, and revocable.
+It must never imply that installation or opening the desktop app grants sensor
+or action permissions.
+
+## Consent-First Principles
+
+- Show capability state before showing any ambient result that depends on it.
+- Identify the exact grant used by each context snapshot and suggestion.
+- Keep scope, destination, retention, expiration, and revocability visible.
+- Treat denial, expiration, and revocation as normal product states.
+- Never convert a permission prompt response directly into action execution.
+- Clearly label synthetic and development-only grants.
+
+## Required Information
+
+- Human-readable capability label and exact scope
+- Current state: not requested, pending, granted, denied, revoked, or expired
+- Data destinations and retention summary
+- Grant and expiration timestamps when applicable
+- A visible revocation path
+
+Permission prompts must explain why a capability is requested, its
+consequences, risk, destinations, retention, and whether approval is one-time.
+Denial must remain a clear, first-class option. Prompts must also expose that a
+grant can be revoked and that approval does not execute the proposed action.
+
+## Safety Boundary
+
+Rendering a prompt or receiving a UI response does not authorize execution. UI
+responses are intents that must be validated against current grants and routed
+through the policy engine. Unknown or stale permission state must not be shown
+as granted.
+
+The permission review and revocation entry points must remain visible in
+paused, active, review-required, and blocked states. Revocation must be
+represented as an intent until the owning permission system confirms it.
+
+The current `packages/ui` mock state keeps screen, camera, and microphone access
+in `not_requested` state, uses synthetic local-only data, and carries a safety
+boundary saying no real sensing or real action execution is available.

@@ -4,5 +4,8 @@
   "private": true,
   "type": "module",
   "description": "Observation normalization contracts",
-  "exports": "./src/index.ts"
+  "exports": "./src/index.ts",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
 }

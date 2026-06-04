@@ -1,17 +1,57 @@
+import { createMockOnlyAdapterManifest } from "@vigilith/actions";
+import type {
+  ActionInputSummary,
+  AdapterCapabilityManifest,
+  AdapterDryRunResult,
+} from "@vigilith/actions";
+
 export interface OpenInterpreterRequest {
-  readonly id: string;
-  readonly objective: string;
-  readonly constraints: readonly string[];
-  readonly authorizationId: string;
+  readonly actionId: string;
+  readonly purpose: string;
+  readonly inputSummary: ActionInputSummary;
 }
 
-export interface OpenInterpreterResponse {
-  readonly requestId: string;
-  readonly status: "completed" | "failed" | "cancelled";
-  readonly summary: string;
-}
+export interface OpenInterpreterResponse extends AdapterDryRunResult {}
 
 export interface OpenInterpreterExternalAdapter {
+  getCapabilityManifest(): AdapterCapabilityManifest;
   run(request: OpenInterpreterRequest): Promise<OpenInterpreterResponse>;
-  cancel(requestId: string): Promise<void>;
+  cancel(actionId: string): Promise<OpenInterpreterResponse>;
+}
+
+export const openInterpreterCapabilityManifest: AdapterCapabilityManifest = {
+  ...createMockOnlyAdapterManifest({
+    adapterId: "open-interpreter",
+    supportedActionKinds: [
+      "external_runtime.execute",
+      "external_runtime.cancel",
+    ],
+    riskFloor: "critical",
+  }),
+};
+
+export class MockOpenInterpreterExternalAdapter
+  implements OpenInterpreterExternalAdapter
+{
+  getCapabilityManifest(): AdapterCapabilityManifest {
+    return openInterpreterCapabilityManifest;
+  }
+
+  async run(request: OpenInterpreterRequest): Promise<OpenInterpreterResponse> {
+    return {
+      actionId: request.actionId,
+      status: "dry_run",
+      executed: false,
+      summary: "Open Interpreter request was not executed.",
+    };
+  }
+
+  async cancel(actionId: string): Promise<OpenInterpreterResponse> {
+    return {
+      actionId,
+      status: "dry_run",
+      executed: false,
+      summary: "Open Interpreter cancellation was not executed.",
+    };
+  }
 }

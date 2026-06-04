@@ -4,5 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Permission and risk evaluation contracts",
-  "exports": "./src/index.ts"
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@vigilith/permissions": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test src/index.test.mjs"
+  }
 }
