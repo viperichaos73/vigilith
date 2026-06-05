@@ -134,7 +134,7 @@
 
     .boundary-strip {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 1px;
       overflow: hidden;
       border: 1px solid var(--line);
@@ -398,7 +398,7 @@
     <header class="topbar">
       <div>
         <h1>Vigilith Local Synthetic Dev UI</h1>
-        <p class="subtitle">Synthetic e2e flow assembled a dry-run-only action preview. This page renders the existing UiStateModel locally, with no connected sensing runtime, desktop adapter, provider adapter I/O, or action execution path.</p>
+        <p class="subtitle">Synthetic e2e flow assembled a dry-run-only action preview. This page renders the existing UiStateModel locally, with no connected sensing runtime, no real adapter I/O, and no real action execution path.</p>
       </div>
       <div class="badge-row" aria-label="Ambient status">
         <span class="badge safe">active</span>
@@ -415,6 +415,10 @@
       <div class="boundary-flag">
         <strong>no real sensing</strong>
         <span>Real sensing available: false</span>
+      </div>
+      <div class="boundary-flag">
+        <strong>no real adapter I/O</strong>
+        <span>No service, provider, desktop, or action adapter is connected.</span>
       </div>
       <div class="boundary-flag">
         <strong>no real action execution</strong>
@@ -434,7 +438,7 @@
       <div class="badge-row"><span class="badge safe">Synthetic e2e boundary</span></div>
     </div>
     <div class="panel-body"><p class="summary">This model is assembled from synthetic fixtures and dry-run results only.</p>
-    <dl class="kv"><dt>Data source</dt><dd>synthetic fixtures only</dd><dt>No real sensing</dt><dd>true</dd><dt>No real action execution</dt><dd>true</dd><dt>Persists sensitive data</dt><dd>false</dd><dt>Transmits sensitive data</dt><dd>false</dd></dl></div>
+    <dl class="kv"><dt>Data source</dt><dd>synthetic fixtures only</dd><dt>No real sensing</dt><dd>true</dd><dt>No real adapter I/O</dt><dd>true</dd><dt>No real action execution</dt><dd>true</dd><dt>Persists sensitive data</dt><dd>false</dd><dt>Transmits sensitive data</dt><dd>false</dd></dl></div>
   </section>
         <section class="panel" aria-label="Consent/permission panel">
     <div class="panel-header">

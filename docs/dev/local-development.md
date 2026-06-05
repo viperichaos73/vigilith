@@ -27,13 +27,14 @@ Run the full local validation set before finishing a change:
 pnpm typecheck
 pnpm test
 pnpm examples:typecheck
+pnpm examples:check-fixtures
 ```
 
 `pnpm typecheck` runs the root TypeScript project and then
 `pnpm examples:typecheck`. `pnpm test` runs `pnpm --recursive --if-present
-test`, so it executes only packages and apps that currently define a test
-script. `pnpm build` is available as an alias for `pnpm typecheck`; a separate
-linter has not been selected.
+test`, script tests, and `pnpm examples:check-fixtures`. `pnpm build` is
+available as an alias for `pnpm typecheck`; a separate linter has not been
+selected.
 
 Package tests can be run directly while iterating:
 
@@ -41,6 +42,26 @@ Package tests can be run directly while iterating:
 pnpm --dir packages/ui test
 pnpm --dir apps/desktop test
 pnpm examples:typecheck
+pnpm examples:write-fixtures
+```
+
+## Local Preview
+
+Preview the checked-in interactive dev UI shell:
+
+```sh
+pnpm dev:preview
+```
+
+The runner uses only Node built-ins, binds only to `127.0.0.1`, and serves only
+`examples/local-interactive-dev-ui-shell/index.html`. It is a development
+fixture preview, not a sensing surface, adapter host, persistence layer, or
+action executor.
+
+To avoid starting a local HTTP server, print a browser-open path instead:
+
+```sh
+pnpm dev:preview -- --file
 ```
 
 ## Safety Defaults
@@ -73,7 +94,10 @@ policy, dry-run action, and audit timeline while reporting:
 `examples/synthetic-e2e-demo` exposes the reusable integration-contract runner.
 `examples/local-synthetic-dev-ui` renders that runner's `UiStateModel` to a
 checked-in static HTML fixture for local review. The fixture contains no script
-and is not a desktop runtime.
+and is not a desktop runtime. `examples/local-interactive-dev-ui-shell` renders
+the same state as checked-in interactive HTML whose script is constrained to
+in-page state and local intent records. Regenerate both fixtures after
+intentional renderer changes with `pnpm examples:write-fixtures`.
 
 ## Development Roadmap
 

@@ -7,8 +7,11 @@
   "packageManager": "pnpm@10.12.1",
   "scripts": {
     "build": "pnpm typecheck",
+    "dev:preview": "node scripts/dev-preview.mjs",
+    "examples:check-fixtures": "node scripts/check-dev-ui-fixtures.mjs --check",
+    "examples:write-fixtures": "node scripts/check-dev-ui-fixtures.mjs --write",
     "examples:typecheck": "tsc --project examples/tsconfig.json --noEmit",
-    "test": "pnpm --recursive --if-present test",
+    "test": "pnpm --recursive --if-present test && node --test scripts/*.test.mjs && pnpm examples:check-fixtures",
     "typecheck": "tsc --project tsconfig.base.json --noEmit && pnpm examples:typecheck"
   },
   "devDependencies": {

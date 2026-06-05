@@ -24,6 +24,13 @@ The desktop app will host user-visible consent, status, confirmation, and
 audit interfaces. Memory is available to context and decision components only
 through explicit scopes and retention rules.
 
+`apps/desktop` currently exposes only framework-neutral boundary contracts.
+Its runtime boundary states are `synthetic`, `preview`, `real_unavailable`,
+`paused`, and `blocked`. `synthetic` can accept fixture work only, `preview`
+can accept preview-only work only, and neither can execute actions. The
+`real_unavailable`, `paused`, `blocked`, and permission-revoked boundaries
+fail closed and set `canAcceptFutureWork: false`.
+
 The checklist for crossing from synthetic, mock-only, or dry-run contracts into
 real sensing, desktop runtime, external adapter I/O, action execution, or
 persistent encrypted memory is defined in
@@ -51,6 +58,10 @@ authorization outcomes.
   dry-run results. It never performs real actions and preserves
   `executed: false`.
 - `packages/ui` defines framework-neutral interaction models.
+- `apps/desktop` composes UI state with a desktop runtime boundary model. It
+  has no Electron/Tauri integration, no OS API integration, no real sensing,
+  no real adapter I/O, no real action execution, and controls that emit intents
+  only.
 - `services` expose local sensing or capability contracts.
 - `adapters` isolate external systems and protocols.
 
@@ -78,6 +89,12 @@ only a suggestion; it cannot authorize an action. Every action proposal must
 pass through the policy engine or a fail-closed policy-gate adapter before the
 dry-run router records a result.
 
+The desktop runtime boundary adds an application-level guard around this
+fixture flow. Pause, revocation, and blocked states prevent future runtime work
+from being accepted; visible controls still emit intent records only and do not
+change permissions, collect data, call adapters, or execute actions by
+themselves.
+
 The development UI boundary for inspecting this flow, including the static
 synthetic HTML fixture, local interactive dev UI shell, scenario browser, and
 intent log expectations, is documented in
@@ -102,8 +119,8 @@ Implemented today: provider-neutral contracts, deterministic mocks, policy
 evaluation, confirmation request/receipt checks, dry-run action routing,
 synthetic UI/audit models, a reusable synthetic e2e runner, a generated local
 synthetic dev UI fixture, a local interactive dev UI shell, a scenario browser
-model, a desktop placeholder shell, mock-only adapter manifests, and synthetic
-examples.
+model, a desktop placeholder shell, explicit desktop runtime boundary
+contracts, mock-only adapter manifests, and synthetic examples.
 
 Not implemented today: real observation, account connection, storage of
 sensitive context, model invocation, external I/O, production desktop

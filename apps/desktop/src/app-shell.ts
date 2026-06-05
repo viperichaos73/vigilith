@@ -1,7 +1,14 @@
+import {
+  createDesktopRuntimeBoundary,
+  type DesktopRuntimeBoundaryModel,
+  type DesktopRuntimeBoundaryStatus,
+} from "./runtime-boundary.ts";
+
 export type DesktopExperienceState =
   | "paused"
   | "active"
   | "review_required"
+  | "real_unavailable"
   | "blocked";
 
 export type DesktopControlIntent =
@@ -22,35 +29,53 @@ export interface DesktopSafetyDisclosureModel {
   readonly title: "Synthetic placeholder only";
   readonly summary: string;
   readonly realSensingAvailable: false;
+  readonly realAdapterIoAvailable: false;
   readonly realActionExecutionAvailable: false;
   readonly usesSyntheticStateOnly: true;
+}
+
+export interface DesktopAppShellOptions {
+  readonly experienceState?: DesktopExperienceState;
+  readonly runtimeBoundaryStatus?: DesktopRuntimeBoundaryStatus;
+  readonly permissionRevoked?: boolean;
 }
 
 export interface DesktopAppShellModel<TUiState = unknown> {
   readonly appName: "Vigilith";
   readonly mode: "placeholder";
   readonly experienceState: DesktopExperienceState;
+  readonly runtimeBoundary: DesktopRuntimeBoundaryModel;
   readonly banner: string;
   readonly safetyDisclosure: DesktopSafetyDisclosureModel;
   readonly uiState: TUiState;
   readonly controls: readonly DesktopControlModel[];
   readonly canExecuteActions: false;
+  readonly canAcceptFutureWork: boolean;
 }
 
 export function createDesktopAppShell<TUiState>(
   uiState: TUiState,
-  experienceState: DesktopExperienceState = "active",
+  experienceStateOrOptions: DesktopExperienceState | DesktopAppShellOptions =
+    "active",
 ): DesktopAppShellModel<TUiState> {
+  const options = normalizeAppShellOptions(experienceStateOrOptions);
+  const runtimeBoundary = createDesktopRuntimeBoundary({
+    status: options.runtimeBoundaryStatus,
+    permissionRevoked: options.permissionRevoked,
+  });
+
   return {
     appName: "Vigilith",
     mode: "placeholder",
-    experienceState,
-    banner: createBanner(experienceState),
+    experienceState: options.experienceState,
+    runtimeBoundary,
+    banner: createBanner(options.experienceState, runtimeBoundary),
     safetyDisclosure: {
       title: "Synthetic placeholder only",
       summary:
-        "No real sensing, persistence, transmission, or action execution is connected.",
+        "No real sensing, adapter I/O, persistence, transmission, or action execution is connected.",
       realSensingAvailable: false,
+      realAdapterIoAvailable: false,
       realActionExecutionAvailable: false,
       usesSyntheticStateOnly: true,
     },
@@ -58,10 +83,15 @@ export function createDesktopAppShell<TUiState>(
     controls: [
       {
         id: "pause",
-        label: experienceState === "paused" ? "Resume synthetic demo" : "Pause",
+        label:
+          options.experienceState === "paused"
+            ? "Resume synthetic demo"
+            : "Pause",
         behavior: "emit_intent_only",
         intent:
-          experienceState === "paused" ? "resume_requested" : "pause_requested",
+          options.experienceState === "paused"
+            ? "resume_requested"
+            : "pause_requested",
         visibility: "always",
       },
       {
@@ -80,16 +110,77 @@ export function createDesktopAppShell<TUiState>(
       },
     ],
     canExecuteActions: false,
+    canAcceptFutureWork: runtimeBoundary.workGate.canAcceptFutureWork,
   };
 }
 
-function createBanner(experienceState: DesktopExperienceState): string {
+function createBanner(
+  experienceState: DesktopExperienceState,
+  runtimeBoundary: DesktopRuntimeBoundaryModel,
+): string {
   const stateSummary: Readonly<Record<DesktopExperienceState, string>> = {
     paused: "Synthetic ambient processing is paused.",
     active: "Synthetic ambient flow is active.",
     review_required: "A synthetic suggestion requires review.",
+    real_unavailable: "Real desktop runtime is unavailable.",
     blocked: "A synthetic proposal is blocked.",
   };
 
-  return `${stateSummary[experienceState]} No sensing or actions are available.`;
+  return `${stateSummary[experienceState]} ${runtimeBoundary.workGate.summary}`;
+}
+
+function normalizeAppShellOptions(
+  input: DesktopExperienceState | DesktopAppShellOptions,
+): Required<DesktopAppShellOptions> {
+  if (typeof input === "string") {
+    return {
+      experienceState: input,
+      runtimeBoundaryStatus: runtimeBoundaryStatusForExperienceState(input),
+      permissionRevoked: false,
+    };
+  }
+
+  const runtimeBoundaryStatus =
+    input.runtimeBoundaryStatus ??
+    runtimeBoundaryStatusForExperienceState(input.experienceState ?? "active");
+
+  return {
+    experienceState:
+      input.experienceState ??
+      experienceStateForRuntimeBoundaryStatus(runtimeBoundaryStatus),
+    runtimeBoundaryStatus,
+    permissionRevoked: input.permissionRevoked ?? false,
+  };
+}
+
+function runtimeBoundaryStatusForExperienceState(
+  experienceState: DesktopExperienceState,
+): DesktopRuntimeBoundaryStatus {
+  const statusByExperienceState: Readonly<
+    Record<DesktopExperienceState, DesktopRuntimeBoundaryStatus>
+  > = {
+    paused: "paused",
+    active: "synthetic",
+    review_required: "preview",
+    real_unavailable: "real_unavailable",
+    blocked: "blocked",
+  };
+
+  return statusByExperienceState[experienceState];
+}
+
+function experienceStateForRuntimeBoundaryStatus(
+  runtimeBoundaryStatus: DesktopRuntimeBoundaryStatus,
+): DesktopExperienceState {
+  const experienceStateByStatus: Readonly<
+    Record<DesktopRuntimeBoundaryStatus, DesktopExperienceState>
+  > = {
+    synthetic: "active",
+    preview: "review_required",
+    real_unavailable: "real_unavailable",
+    paused: "paused",
+    blocked: "blocked",
+  };
+
+  return experienceStateByStatus[runtimeBoundaryStatus];
 }

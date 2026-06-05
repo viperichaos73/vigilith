@@ -57,6 +57,14 @@ responses are intents that must be validated against current grants and routed
 through the policy engine. Unknown or stale permission state must not be shown
 as granted.
 
+`packages/ui` exposes a framework-neutral UI-intent-to-runtime boundary helper
+for this contract. It accepts `UiIntent`-shaped input and returns only
+`local_only`, `blocked`, or `dry_run` results. Approve confirmation intents and
+approve-once permission responses are local intent records that require future
+runtime policy evaluation; they must not create real confirmation receipts.
+Malformed or unknown intents fail closed before any runtime, adapter, or
+executor is called.
+
 The permission review and revocation entry points must remain visible in
 paused, active, review-required, and blocked states. Revocation must be
 represented as an intent until the owning permission system confirms it.

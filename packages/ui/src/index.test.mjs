@@ -8,6 +8,9 @@ import {
   recordUiIntent,
   relatedIdsForUiIntent,
 } from "./intent-log.ts";
+import {
+  evaluateUiIntentRuntimeBoundary,
+} from "./runtime-intent-boundary.ts";
 import { renderInteractiveDevUiShellHtml } from "./interactive-shell.ts";
 import { mockUiState } from "./mock-state.ts";
 import { renderSyntheticDevUiHtml } from "./static-html.ts";
@@ -23,6 +26,28 @@ import {
 
 const stateMachineNow = "2026-06-04T00:00:00.000Z";
 const stateMachineLater = "2026-06-04T00:01:00.000Z";
+const requiredDevUiSafetyCopy = [
+  "no real sensing",
+  "no real adapter I/O",
+  "no real action execution",
+  "approval does not execute",
+];
+const forbiddenInteractiveShellApis = [
+  ["fetch", /\bfetch\b/i],
+  ["WebSocket", /\bWebSocket\b/i],
+  ["localStorage", /\blocalStorage\b/i],
+  ["sessionStorage", /\bsessionStorage\b/i],
+  ["document.cookie", /document\s*\.\s*cookie/i],
+  ["navigator.clipboard", /navigator\s*\.\s*clipboard/i],
+  ["navigator.mediaDevices", /navigator\s*\.\s*mediaDevices/i],
+  ["navigator.storage", /navigator\s*\.\s*storage/i],
+  ["getUserMedia", /\bgetUserMedia\b/i],
+  ["getDisplayMedia", /\bgetDisplayMedia\b/i],
+  ["XMLHttpRequest", /\bXMLHttpRequest\b/i],
+  ["sendBeacon", /\bsendBeacon\b/i],
+  ["indexedDB", /\bindexedDB\b/i],
+  ["serviceWorker", /\bserviceWorker\b/i],
+];
 
 test("mock UI state keeps real sensors unrequested", () => {
   const sensitiveCapabilities = ["screen-capture", "microphone", "camera"];
@@ -366,6 +391,247 @@ test("revoke and pause intents stay visible and related", () => {
   );
 });
 
+test("runtime intent boundary returns only local, blocked, or dry-run results", () => {
+  const cases = [
+    {
+      intent: {
+        type: "approve_confirmation_requested",
+        reviewId: "confirmation-review-high-risk-external",
+        receiptPreviewId: "receipt-preview-send-synthetic-summary",
+        wouldExecuteAction: false,
+      },
+      disposition: "dry_run",
+      reason: "requires_runtime_policy_evaluation",
+      intentType: "approve",
+      requiresRuntimePolicyEvaluation: true,
+      futureRuntimeMustHandle: true,
+      localIntentRecorded: true,
+    },
+    {
+      intent: {
+        type: "deny_confirmation_requested",
+        reviewId: "confirmation-review-high-risk-external",
+        wouldExecuteAction: false,
+      },
+      disposition: "local_only",
+      reason: "local_intent_recorded",
+      intentType: "deny",
+      requiresRuntimePolicyEvaluation: false,
+      futureRuntimeMustHandle: false,
+      localIntentRecorded: true,
+    },
+    {
+      intent: {
+        type: "revoke_confirmation_requested",
+        reviewId: "confirmation-review-high-risk-external",
+        receiptPreviewId: "receipt-preview-send-synthetic-summary",
+        wouldExecuteAction: false,
+      },
+      disposition: "blocked",
+      reason: "requires_runtime_permission_revocation",
+      intentType: "revoke",
+      requiresRuntimePolicyEvaluation: false,
+      futureRuntimeMustHandle: true,
+      localIntentRecorded: true,
+    },
+    {
+      intent: {
+        type: "revoke_permission_requested",
+        grantId: "grant-synthetic-calendar-summary",
+      },
+      disposition: "blocked",
+      reason: "requires_runtime_permission_revocation",
+      intentType: "revoke",
+      requiresRuntimePolicyEvaluation: false,
+      futureRuntimeMustHandle: true,
+      localIntentRecorded: true,
+    },
+    {
+      intent: {
+        type: "pause_requested",
+        wouldExecuteAction: false,
+      },
+      disposition: "blocked",
+      reason: "requires_runtime_pause",
+      intentType: "pause",
+      requiresRuntimePolicyEvaluation: false,
+      futureRuntimeMustHandle: true,
+      localIntentRecorded: true,
+    },
+    {
+      intent: {
+        type: "resume_requested",
+      },
+      disposition: "blocked",
+      reason: "requires_runtime_resume",
+      intentType: "resume",
+      requiresRuntimePolicyEvaluation: false,
+      futureRuntimeMustHandle: true,
+      localIntentRecorded: true,
+    },
+    {
+      intent: {
+        type: "select_scenario_requested",
+        scenarioId: "scenario-synthetic-focus-window",
+      },
+      disposition: "local_only",
+      reason: "local_scenario_selected",
+      intentType: "select_scenario",
+      requiresRuntimePolicyEvaluation: false,
+      futureRuntimeMustHandle: false,
+      localIntentRecorded: true,
+    },
+    {
+      intent: {
+        type: "review_permissions_requested",
+      },
+      disposition: "local_only",
+      reason: "requires_runtime_permission_review",
+      intentType: "review_permissions",
+      requiresRuntimePolicyEvaluation: false,
+      futureRuntimeMustHandle: true,
+      localIntentRecorded: true,
+    },
+    {
+      intent: {
+        type: "review_audit_requested",
+      },
+      disposition: "local_only",
+      reason: "requires_runtime_audit_review",
+      intentType: "review_audit",
+      requiresRuntimePolicyEvaluation: false,
+      futureRuntimeMustHandle: true,
+      localIntentRecorded: true,
+    },
+    {
+      intent: {
+        type: "permission_response_submitted",
+        promptId: "permission-prompt-local-memory",
+        response: "approve_once",
+      },
+      disposition: "dry_run",
+      reason: "requires_runtime_policy_evaluation",
+      intentType: "permission_response",
+      requiresRuntimePolicyEvaluation: true,
+      futureRuntimeMustHandle: true,
+      localIntentRecorded: true,
+    },
+    {
+      intent: {
+        type: "permission_response_submitted",
+        promptId: "permission-prompt-local-memory",
+        response: "deny",
+      },
+      disposition: "local_only",
+      reason: "requires_runtime_permission_response",
+      intentType: "permission_response",
+      requiresRuntimePolicyEvaluation: false,
+      futureRuntimeMustHandle: true,
+      localIntentRecorded: true,
+    },
+  ];
+
+  for (const expected of cases) {
+    const result = evaluateUiIntentRuntimeBoundary(expected.intent, {
+      occurredAt: stateMachineLater,
+    });
+
+    assert.equal(result.disposition, expected.disposition, expected.intent.type);
+    assert.equal(result.reason, expected.reason, expected.intent.type);
+    assert.ok(result.reasons.includes(result.reason), expected.intent.type);
+    assert.equal(result.intentType, expected.intentType, expected.intent.type);
+    assert.equal(result.sourceIntentType, expected.intent.type);
+    assert.equal(
+      result.requiresRuntimePolicyEvaluation,
+      expected.requiresRuntimePolicyEvaluation,
+      expected.intent.type,
+    );
+    assert.equal(
+      result.futureRuntimeMustHandle,
+      expected.futureRuntimeMustHandle,
+      expected.intent.type,
+    );
+    assert.equal(
+      result.localIntentRecorded,
+      expected.localIntentRecorded,
+      expected.intent.type,
+    );
+    assert.ok(
+      ["local_only", "blocked", "dry_run"].includes(result.disposition),
+      expected.intent.type,
+    );
+    assert.ok(result.relatedIds.length > 0, expected.intent.type);
+    assertNoRuntimeBoundaryExecution(result);
+  }
+});
+
+test("runtime intent boundary approval creates no receipt", () => {
+  const result = evaluateUiIntentRuntimeBoundary(
+    {
+      type: "approve_confirmation_requested",
+      reviewId: "confirmation-review-high-risk-external",
+      receiptPreviewId: "receipt-preview-send-synthetic-summary",
+      wouldExecuteAction: false,
+    },
+    { occurredAt: stateMachineLater },
+  );
+
+  assert.equal(result.disposition, "dry_run");
+  assert.equal(result.reason, "requires_runtime_policy_evaluation");
+  assert.deepEqual(result.reasons, [
+    "requires_runtime_policy_evaluation",
+    "local_intent_recorded",
+  ]);
+  assert.equal(result.localIntentRecorded, true);
+  assert.equal(result.confirmationReceiptCreated, false);
+  assert.equal(result.confirmationReceiptId, null);
+  assert.match(result.summary, /no confirmation receipt was created/i);
+  assert.match(result.summary, /runtime policy evaluation/i);
+  assertNoRuntimeBoundaryExecution(result);
+});
+
+test("runtime intent boundary fails closed for malformed and unknown intents", () => {
+  const malformedInputs = [
+    null,
+    "pause_requested",
+    {
+      type: "pause_requested",
+      wouldExecuteAction: true,
+    },
+    {
+      type: "approve_confirmation_requested",
+      reviewId: "confirmation-review-high-risk-external",
+      receiptPreviewId: "receipt-preview-send-synthetic-summary",
+      wouldExecuteAction: true,
+    },
+  ];
+
+  for (const intent of malformedInputs) {
+    const result = evaluateUiIntentRuntimeBoundary(intent, {
+      occurredAt: stateMachineLater,
+    });
+
+    assert.equal(result.disposition, "blocked");
+    assert.equal(result.reason, "malformed_intent");
+    assert.deepEqual(result.reasons, ["malformed_intent"]);
+    assert.equal(result.sourceIntentType, "unknown");
+    assert.equal(result.intentType, "unknown");
+    assert.equal(result.localIntentRecorded, false);
+    assertNoRuntimeBoundaryExecution(result);
+  }
+
+  assert.equal(
+    evaluateUiIntentRuntimeBoundary(
+      {
+        type: "execute_action_now",
+        actionId: "action-dangerous",
+      },
+      { occurredAt: stateMachineLater },
+    ).reason,
+    "unknown_intent",
+  );
+});
+
 test("synthetic dev UI renderer keeps safety boundaries visible", () => {
   const html = renderSyntheticDevUiHtml(mockUiState);
 
@@ -385,9 +651,6 @@ test("synthetic dev UI renderer keeps safety boundaries visible", () => {
 
   for (const requiredText of [
     "synthetic fixtures only",
-    "no real sensing",
-    "no real action execution",
-    "approval does not execute",
     "Deny intent only",
     "Revoke intent only",
     "Pause intent only",
@@ -403,10 +666,11 @@ test("synthetic dev UI renderer keeps safety boundaries visible", () => {
     assert.match(html, new RegExp(requiredText, "i"));
   }
 
+  assertDevUiSafetyCopy(html);
   assert.match(html, /Would execute<\/dt><dd>false<\/dd>/i);
   assert.match(html, /Performed effects<\/dt><dd>0<\/dd>/i);
   assert.match(html, /disabled synthetic controls/i);
-  assert.doesNotMatch(html, /<script/i);
+  assertNoScript(html);
 });
 
 test("checked-in local synthetic HTML stays inert and explicit", async () => {
@@ -415,15 +679,21 @@ test("checked-in local synthetic HTML stays inert and explicit", async () => {
     "utf8",
   );
 
-  assert.doesNotMatch(html, /<script\b/i);
+  assertNoScript(html);
+  assertDevUiSafetyCopy(html);
+});
 
-  for (const requiredText of [
-    "no real sensing",
-    "no real action execution",
-    "approval does not execute",
-  ]) {
-    assert.match(html, new RegExp(requiredText, "i"));
-  }
+test("checked-in local interactive HTML keeps script local-only", async () => {
+  const html = await readFile(
+    new URL(
+      "../../../examples/local-interactive-dev-ui-shell/index.html",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+
+  assertDevUiSafetyCopy(html);
+  assertInteractiveShellApiBoundary(html);
 });
 
 test("dev UI state machine exposes every permission lifecycle scenario", () => {
@@ -729,6 +999,19 @@ function assertNoDevUiExecution(state) {
   }
 }
 
+function assertNoRuntimeBoundaryExecution(result) {
+  assert.equal(result.confirmationReceiptCreated, false);
+  assert.equal(result.confirmationReceiptId, null);
+  assert.equal(result.actionExecuted, false);
+  assert.equal(result.adapterCalled, false);
+  assert.equal(result.executorCalled, false);
+  assert.equal(result.wouldExecuteAction, false);
+  assert.deepEqual(result.performedEffects, []);
+  assert.equal(result.persistsSensitiveData, false);
+  assert.equal(result.transmitsSensitiveData, false);
+  assert.equal(result.sensitiveDetailsRedacted, true);
+}
+
 test("interactive dev UI shell exposes local-only controls", () => {
   const html = renderInteractiveDevUiShellHtml(mockUiState);
 
@@ -744,10 +1027,6 @@ test("interactive dev UI shell exposes local-only controls", () => {
   }
 
   for (const requiredText of [
-    "no real sensing",
-    "no real adapter I/O",
-    "no real action execution",
-    "approval does not execute",
     "local-only intent records",
     "permission_response_submitted",
     "approve_confirmation_requested",
@@ -758,17 +1037,24 @@ test("interactive dev UI shell exposes local-only controls", () => {
     assert.match(html, new RegExp(requiredText, "i"));
   }
 
-  for (const forbiddenApi of [
-    "fetch(",
-    "XMLHttpRequest",
-    "sendBeacon",
-    "localStorage",
-    "sessionStorage",
-    "indexedDB",
-    "getUserMedia",
-    "getDisplayMedia",
-    "WebSocket",
-  ]) {
-    assert.doesNotMatch(html, new RegExp(forbiddenApi.replace(/[()]/g, "\\$&")));
-  }
+  assertDevUiSafetyCopy(html);
+  assertInteractiveShellApiBoundary(html);
 });
+
+function assertDevUiSafetyCopy(html) {
+  for (const requiredText of requiredDevUiSafetyCopy) {
+    assert.match(html, new RegExp(requiredText, "i"));
+  }
+}
+
+function assertNoScript(html) {
+  assert.doesNotMatch(html, /<script\b/i);
+}
+
+function assertInteractiveShellApiBoundary(html) {
+  assert.match(html, /<script\b/i);
+
+  for (const [apiName, pattern] of forbiddenInteractiveShellApis) {
+    assert.doesNotMatch(html, pattern, apiName);
+  }
+}

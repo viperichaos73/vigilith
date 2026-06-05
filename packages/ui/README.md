@@ -9,6 +9,8 @@ Framework-neutral presentation contracts for Vigilith user experiences.
   audit timeline view models.
 - Define a framework-neutral UI intent log model for approve, deny, revoke,
   pause, resume, and development scenario-selection intents.
+- Define a framework-neutral UI-intent-to-runtime boundary helper that returns
+  local-only, blocked, or dry-run results without connecting to a runtime.
 - Keep safety-critical explanations visible and consistent.
 - Represent UI intents without granting authority to execute them, including
   denial, approval, revocation, and pause requests.
@@ -49,6 +51,18 @@ does not create confirmation receipts, execute actions, persist authority, or
 call adapters; it only preserves the user's visible UI intent for review.
 Revoke and pause intents remain visible as pending UI intents until the owning
 permission system or runtime confirms the actual state change.
+
+`evaluateUiIntentRuntimeBoundary` is the framework-neutral boundary contract
+between UI intents and any future runtime owner. It accepts unknown input so
+malformed or unrecognized intents fail closed, and it returns only
+`local_only`, `blocked`, or `dry_run` dispositions. Approve confirmation and
+approve-once permission responses return `requires_runtime_policy_evaluation`
+and `local_intent_recorded` without creating a real confirmation receipt.
+Revoke, pause, and resume intents return blocked/local-only boundary records
+that say the future runtime or permission system must handle the actual state
+change. Every result keeps `confirmationReceiptCreated: false`,
+`actionExecuted: false`, `adapterCalled: false`, `executorCalled: false`,
+`performedEffects: []`, and no sensitive persistence or transmission.
 
 Permission prompts explicitly model denial, one-time approval labels,
 post-grant revocation, local-only data destinations, and the fact that approval
@@ -145,6 +159,7 @@ synthetic UI state reports only a maximum sensitivity summary and keeps
 - `AuditLogItem` and `AuditTimelineModel`
 - `UiIntentLogModel`, `UiIntentLogItem`, `UiIntentLogEvent`, and
   `createUiIntentLog`
+- `RuntimeIntentBoundaryResult` and `evaluateUiIntentRuntimeBoundary`
 - `CoreRiskLevel`, `UiRiskLevel`, `CoreSensitivityLevel`, `PolicyOutcome`,
   `PolicyOutcomeUiState`, `policyOutcomeToAuditOutcome`, and
   `policyOutcomeToUiState`

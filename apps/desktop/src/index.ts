@@ -1,6 +1,7 @@
 export {
   createDesktopAppShell,
   type DesktopControlIntent,
+  type DesktopAppShellOptions,
   type DesktopAppShellModel,
   type DesktopControlModel,
   type DesktopExperienceState,
@@ -11,6 +12,22 @@ export {
   type BlockedDesktopCapability,
   type DesktopRuntimePlaceholder,
 } from "./desktop-runtime-placeholder.js";
+export {
+  canDesktopRuntimeAcceptFutureWork,
+  createDesktopRuntimeBoundary,
+  desktopRuntimeNoRealCapabilityFlags,
+  stopDesktopRuntimeBoundary,
+  type DesktopRuntimeAcceptedWorkKind,
+  type DesktopRuntimeBoundaryInput,
+  type DesktopRuntimeBoundaryModel,
+  type DesktopRuntimeBoundaryOptions,
+  type DesktopRuntimeBoundaryStatus,
+  type DesktopRuntimeCapabilityFlags,
+  type DesktopRuntimeControlContractModel,
+  type DesktopRuntimeStopReason,
+  type DesktopRuntimeWorkBlockReason,
+  type DesktopRuntimeWorkGateModel,
+} from "./runtime-boundary.ts";
 export {
   desktopSecurityNotes,
   type DesktopSecurityNote,
@@ -27,4 +44,11 @@ export const desktopAppStatus = {
   runtime: "placeholder",
   framework: "unselected",
   realCapabilitiesEnabled: false,
+  runtimeBoundaryStatuses: [
+    "synthetic",
+    "preview",
+    "real_unavailable",
+    "paused",
+    "blocked",
+  ],
 } as const;

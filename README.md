@@ -66,6 +66,8 @@ Implemented today:
   synthetic integration state.
 - A reusable synthetic e2e runner in `packages/integration-contract` that
   returns typed `UiStateModel` or the full synthetic demo result.
+- A dependency-free dev preview runner, `pnpm dev:preview`, that binds only to
+  `127.0.0.1` and serves the checked-in local interactive dev UI shell.
 - Deterministic tests for policy outcomes, confirmation handling, context
   minimization, perception filtering, action routing, adapter manifests, UI
   models, desktop placeholders, and the synthetic end-to-end flow.
@@ -76,8 +78,8 @@ Implemented today:
   disclosure, visible controls, synthetic ambient state, permissions, audit
   timeline, and dry-run action state.
 - Synthetic examples under `examples/`, including a generated static local dev
-  UI fixture, a local interactive dev UI shell, and scenario browser models
-  rendered from synthetic e2e runner output.
+  UI fixture, a local interactive dev UI shell, and scenario matrix/browser
+  TypeScript exports rendered from synthetic e2e runner output.
 
 Not implemented yet:
 
@@ -101,11 +103,45 @@ pnpm install
 pnpm typecheck
 pnpm test
 pnpm examples:typecheck
+pnpm examples:check-fixtures
 ```
 
 `pnpm typecheck` runs the repository TypeScript check and then runs
 `pnpm examples:typecheck`. `pnpm test` runs each package or app test script
-that exists in the workspace.
+that exists in the workspace, script tests, and the dev UI fixture drift check.
+
+## Dev Preview Quickstart
+
+The current dev preview surfaces are checked-in local fixtures and TypeScript
+exports. They are not a production desktop runtime, connected sensor surface,
+adapter I/O path, or action executor.
+
+Preview the local interactive dev UI shell with the local-only runner:
+
+```sh
+pnpm dev:preview
+```
+
+The runner binds only to `127.0.0.1` and serves
+`examples/local-interactive-dev-ui-shell/index.html`. To avoid starting a local
+HTTP server, use:
+
+```sh
+pnpm dev:preview -- --file
+```
+
+You can also open either checked-in HTML fixture directly:
+
+```sh
+xdg-open examples/local-synthetic-dev-ui/index.html
+xdg-open examples/local-interactive-dev-ui-shell/index.html
+```
+
+The synthetic scenario matrix and scenario browser are TypeScript exports for
+tests, local inspection, and future preview tooling. All current preview paths
+use synthetic fixtures only. They do not perform real sensing, connect
+adapters, call providers, persist sensitive context, transmit data, or execute
+actions.
 
 Start with [docs/onboarding.md](docs/onboarding.md) for the new developer
 guide, [docs/architecture.md](docs/architecture.md) for the intended data flow,

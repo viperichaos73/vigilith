@@ -37,16 +37,17 @@ Implemented package areas:
 - `packages/action-router`: policy-gated dry-run action routing that preserves
   `executed: false`.
 - `packages/ui`: framework-neutral ambient status, consent, confirmation,
-  audit, context, policy, dry-run view models, and inert static HTML rendering
-  for synthetic development state.
+  audit, context, policy, dry-run view models, a UI-intent-to-runtime boundary,
+  and inert/static local HTML rendering for synthetic development state.
 - `packages/integration-contract`: reusable synthetic end-to-end UI assembly
   across package boundaries.
 
 Implemented app, service, adapter, and example areas:
 
 - `apps/desktop` exposes a placeholder shell, safety disclosure, security
-  notes, and a synthetic ambient desktop flow. It does not launch Electron,
-  Tauri, operating-system APIs, sensors, persistence, network, or executors.
+  notes, explicit runtime boundary states, and a synthetic ambient desktop
+  flow. It does not launch Electron, Tauri, operating-system APIs, sensors,
+  persistence, network, or executors.
 - `services/*` packages define contracts for future screen, speech, vision,
   chat, and token-monitor capabilities. Current implementations are
   fixture-only or interface-only.
@@ -55,7 +56,8 @@ Implemented app, service, adapter, and example areas:
   external systems.
 - `examples/*` demonstrates the current contracts with synthetic data,
   including synthetic e2e runner outputs, a generated local static HTML UI
-  fixture, a local interactive dev UI shell, and a scenario browser model. See
+  fixture, a local interactive dev UI shell, and scenario matrix/browser
+  TypeScript exports. See
   [dev/interactive-dev-ui.md](dev/interactive-dev-ui.md) for the safety
   boundary and local opening instructions.
 
@@ -111,8 +113,8 @@ Run tests:
 pnpm test
 ```
 
-`pnpm test` runs `pnpm --recursive --if-present test`, so only workspace
-packages that define a test script are executed.
+`pnpm test` runs workspace package/app tests, script tests, and the dev UI
+fixture drift check.
 
 Check examples directly:
 
@@ -122,6 +124,53 @@ pnpm examples:typecheck
 
 Use this when changing examples or when you want to verify the examples
 project without running the whole root typecheck script.
+
+Check or regenerate the checked-in local dev UI HTML fixtures:
+
+```sh
+pnpm examples:check-fixtures
+pnpm examples:write-fixtures
+```
+
+## Dev Preview Quickstart
+
+The current dev preview is intentionally simple: two checked-in HTML fixtures
+can be opened directly, while the scenario matrix and scenario browser are
+TypeScript exports for tests, local inspection, and future tooling.
+
+Preview the local interactive dev UI shell with the local-only runner:
+
+```sh
+pnpm dev:preview
+```
+
+The runner binds only to `127.0.0.1` and serves
+`examples/local-interactive-dev-ui-shell/index.html`. To avoid starting a local
+HTTP server, print a direct-open path instead:
+
+```sh
+pnpm dev:preview -- --file
+```
+
+Open the checked-in HTML fixtures directly when you do not need the runner:
+
+```sh
+xdg-open examples/local-synthetic-dev-ui/index.html
+xdg-open examples/local-interactive-dev-ui-shell/index.html
+```
+
+The synthetic scenario matrix and scenario browser are TypeScript exports:
+
+- `examples/synthetic-scenario-matrix/index.ts`: exports
+  `syntheticScenarioDefinitions`, `syntheticScenarioMatrixSummary`, and
+  `syntheticScenarioPolicyOutcomes`.
+- `examples/synthetic-scenario-browser/index.ts`: exports
+  `syntheticScenarioBrowserModel`, `syntheticScenarioBrowserScenarioOrder`,
+  `syntheticScenarioBrowserRows`, and `syntheticScenarioBrowserCards`.
+
+All preview surfaces remain synthetic and local-only. They do not read real
+screen, audio, camera, message, token, device, or account state; they do not
+perform real adapter I/O; and they do not execute actions.
 
 ## Synthetic E2E Flow
 
@@ -141,13 +190,15 @@ mock permission grant
  -> UI and audit model
 ```
 
-There are five closely related synthetic walkthroughs:
+There are six closely related synthetic walkthroughs:
 
 - `packages/integration-contract` verifies cross-package assembly into a UI
   state model and exposes the reusable runner.
-- `examples/synthetic-scenario-browser` exposes ordered browser-ready scenario
-  rows for allowed, requires-confirmation, blocked, revoked, expired, and
+- `examples/synthetic-scenario-matrix` exposes TypeScript summaries for
+  allowed, requires-confirmation, blocked, revoked, expired, and
   unknown/unclassified outcomes.
+- `examples/synthetic-scenario-browser` exposes ordered browser-ready scenario
+  rows and cards as TypeScript exports over the scenario matrix.
 - `examples/local-synthetic-dev-ui` renders that runner output to a generated
   static HTML fixture with no scripts or runtime capability.
 - `examples/local-interactive-dev-ui-shell` renders the same state as a local

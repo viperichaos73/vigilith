@@ -9,12 +9,17 @@ Framework-neutral placeholder for the future Vigilith desktop application.
 - Construct a complete synthetic ambient flow for product demonstrations.
 - Expose a runtime placeholder that explicitly blocks real sensing and action
   capabilities.
+- Publish a `DesktopRuntimeBoundaryModel` with explicit `synthetic`,
+  `preview`, `real_unavailable`, `paused`, and `blocked` states.
 - Publish a shell-level safety disclosure that says synthetic state is the only
-  source and real sensing or action execution is unavailable.
+  source and real sensing, real adapter I/O, or real action execution is
+  unavailable.
 - Keep the future pause, permission review, and audit review controls visible
   as inert UI intents.
 - Model paused, active, review-required, and blocked shell states while keeping
   safety controls visible.
+- Gate future runtime work through `workGate`: pause, revocation, and blocked
+  states set `canAcceptFutureWork: false`.
 - Publish security notes suitable for display in developer builds.
 
 ## Trust Boundary
@@ -22,7 +27,21 @@ Framework-neutral placeholder for the future Vigilith desktop application.
 No desktop framework has been selected or connected. This package does not
 capture screens, access cameras or microphones, click, send messages, make
 payments, delete files, change system settings, persist sensitive data, or
-transmit data.
+transmit data. It also does not read messages, audio, video, device state,
+credentials, or token balances.
+
+`createDesktopRuntimeBoundary` and `createDesktopRuntimePlaceholder` expose the
+current runtime contract. All real capability flags are `false`, including
+real sensing, real adapter I/O, real action execution, sensitive persistence,
+and network transmission. The only acceptable non-blocked work kinds are
+`synthetic_fixture` for `synthetic` state and `preview_only` for `preview`
+state.
+
+`real_unavailable`, `paused`, `blocked`, and permission-revoked boundaries
+reject future runtime work. Pause uses `runtime_paused`, revocation uses
+`permission_revoked`, blocked proposals use `policy_blocked`, and an
+unconnected desktop runtime uses `real_runtime_unavailable`. None of these
+states grants authority to collect data, call adapters, or execute actions.
 
 The shell accepts UI state supplied by a caller and returns a presentation
 model. Its controls emit no real actions, and its `safetyDisclosure` must be

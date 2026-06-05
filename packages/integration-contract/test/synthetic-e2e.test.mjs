@@ -1,5 +1,11 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import test from "node:test";
+
+import {
+  renderInteractiveDevUiShellHtml,
+  renderSyntheticDevUiHtml,
+} from "@vigilith/ui";
 
 import {
   createSyntheticScenarioBrowserModel,
@@ -63,6 +69,35 @@ test("runner can return a typed UiStateModel directly", async () => {
   assert.equal(uiState.safetyBoundary.dataSource, "synthetic_fixtures_only");
   assert.equal(uiState.contextSnapshot.synthetic, true);
   assert.equal(uiState.dryRunAction.wouldExecute, false);
+});
+
+test("checked-in dev UI HTML artifacts match current synthetic renderers", async () => {
+  const uiState = await runSyntheticE2eDemo();
+  const syntheticFixture = await readFile(
+    new URL(
+      "../../../examples/local-synthetic-dev-ui/index.html",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const interactiveFixture = await readFile(
+    new URL(
+      "../../../examples/local-interactive-dev-ui-shell/index.html",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+
+  assertHtmlArtifactMatches(
+    "local synthetic dev UI",
+    syntheticFixture,
+    renderSyntheticDevUiHtml(uiState),
+  );
+  assertHtmlArtifactMatches(
+    "local interactive dev UI shell",
+    interactiveFixture,
+    renderInteractiveDevUiShellHtml(uiState),
+  );
 });
 
 test("protected action classes do not auto execute", async () => {
@@ -347,3 +382,30 @@ test("synthetic scenario browser model exposes dev UI states without capability 
   assert.equal(browser.persistsSensitiveData, false);
   assert.equal(browser.transmitsSensitiveData, false);
 });
+
+function assertHtmlArtifactMatches(name, actual, expected) {
+  if (actual === expected) {
+    return;
+  }
+
+  const firstDiffIndex = firstDifferentIndex(actual, expected);
+  const contextStart = Math.max(0, firstDiffIndex - 80);
+  const contextEnd = firstDiffIndex + 160;
+  assert.fail(
+    `${name} artifact drifted from current renderer at character ${firstDiffIndex}.\n` +
+      `actual: ${JSON.stringify(actual.slice(contextStart, contextEnd))}\n` +
+      `expected: ${JSON.stringify(expected.slice(contextStart, contextEnd))}`,
+  );
+}
+
+function firstDifferentIndex(left, right) {
+  const maxIndex = Math.min(left.length, right.length);
+
+  for (let index = 0; index < maxIndex; index += 1) {
+    if (left[index] !== right[index]) {
+      return index;
+    }
+  }
+
+  return maxIndex;
+}

@@ -160,7 +160,7 @@ export function renderSyntheticDevUiHtml(state: UiStateModel): string {
 
     .boundary-strip {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 1px;
       overflow: hidden;
       border: 1px solid var(--line);
@@ -424,7 +424,7 @@ export function renderSyntheticDevUiHtml(state: UiStateModel): string {
     <header class="topbar">
       <div>
         <h1>Vigilith Local Synthetic Dev UI</h1>
-        <p class="subtitle">${escapeHtml(state.ambientStatus.summary)} This page renders the existing UiStateModel locally, with no connected sensing runtime, desktop adapter, provider adapter I/O, or action execution path.</p>
+        <p class="subtitle">${escapeHtml(state.ambientStatus.summary)} This page renders the existing UiStateModel locally, with no connected sensing runtime, no real adapter I/O, and no real action execution path.</p>
       </div>
       <div class="badge-row" aria-label="Ambient status">
         ${badge(formatLabel(state.ambientStatus.mode), toneForMode(state.ambientStatus.mode))}
@@ -441,6 +441,10 @@ export function renderSyntheticDevUiHtml(state: UiStateModel): string {
       <div class="boundary-flag">
         <strong>no real sensing</strong>
         <span>Real sensing available: ${escapeHtml(String(state.safetyBoundary.realSensingAvailable))}</span>
+      </div>
+      <div class="boundary-flag">
+        <strong>no real adapter I/O</strong>
+        <span>No service, provider, desktop, or action adapter is connected.</span>
       </div>
       <div class="boundary-flag">
         <strong>no real action execution</strong>
@@ -463,15 +467,15 @@ export function renderSyntheticDevUiHtml(state: UiStateModel): string {
         ${renderPolicyDecision(state)}
         ${renderConfirmationReviews(state)}
         ${renderDryRunAction(state)}
-        ${renderAuditTimeline(state)}
-        ${renderIntentLog(state)}
+        ${renderAuditTimeline(state)}${renderOptionalIntentLog(state)}
       </div>
     </div>
 
     <p class="footer-note">Development fixture rendered from <code>@vigilith/ui</code>. Opening this file does not request permissions, start collection, transmit data, persist sensitive content, or execute actions.</p>
   </main>
 </body>
-</html>`;
+</html>
+`;
 }
 
 function renderSafetyBoundary(state: UiStateModel): string {
@@ -482,6 +486,7 @@ function renderSafetyBoundary(state: UiStateModel): string {
     ${kv([
       ["Data source", formatLabel(state.safetyBoundary.dataSource)],
       ["No real sensing", String(!state.safetyBoundary.realSensingAvailable)],
+      ["No real adapter I/O", "true"],
       [
         "No real action execution",
         String(!state.safetyBoundary.realActionExecutionAvailable),
@@ -750,6 +755,12 @@ function renderIntentLog(state: UiStateModel): string {
     ])}
     <ol class="timeline">${items}</ol>`,
   );
+}
+
+function renderOptionalIntentLog(state: UiStateModel): string {
+  const intentLog = renderIntentLog(state);
+
+  return intentLog.length === 0 ? "" : `\n        ${intentLog}`;
 }
 
 function renderGrantRow(grant: PermissionGrantUsageModel): string {

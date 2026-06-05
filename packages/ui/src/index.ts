@@ -6,6 +6,9 @@ export {
   recordUiIntent,
   relatedIdsForUiIntent,
 } from "./intent-log.ts";
+export {
+  evaluateUiIntentRuntimeBoundary,
+} from "./runtime-intent-boundary.ts";
 export { renderInteractiveDevUiShellHtml } from "./interactive-shell.ts";
 export { renderSyntheticDevUiHtml } from "./static-html.ts";
 export {
@@ -39,6 +42,12 @@ export type {
   DevUiStateMachineState,
   DevUiTargetedIntent,
 } from "./dev-ui-state-machine.ts";
+export type {
+  RuntimeIntentBoundaryDisposition,
+  RuntimeIntentBoundaryOptions,
+  RuntimeIntentBoundaryReason,
+  RuntimeIntentBoundaryResult,
+} from "./runtime-intent-boundary.ts";
 export type {
   AmbientMode,
   AmbientStatusModel,

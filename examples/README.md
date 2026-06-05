@@ -30,6 +30,39 @@ real sensors or actions:
 Examples use synthetic data only. They do not connect adapters, call services,
 persist sensitive content, transmit data, or execute actions.
 
+## Dev Preview Quickstart
+
+Preview the checked-in interactive dev UI shell from the repository root:
+
+```sh
+pnpm dev:preview
+```
+
+The runner is dependency-free, binds only to `127.0.0.1`, and serves only the
+checked-in `examples/local-interactive-dev-ui-shell/index.html` fixture. Use
+`pnpm dev:preview -- --file` to print the direct file path and open
+instructions instead of starting a local HTTP server.
+
+Open either checked-in HTML fixture directly when you do not need the runner:
+
+```sh
+xdg-open examples/local-synthetic-dev-ui/index.html
+xdg-open examples/local-interactive-dev-ui-shell/index.html
+```
+
+The synthetic scenario matrix and scenario browser are TypeScript exports:
+
+- `examples/synthetic-scenario-matrix/index.ts` exports
+  `syntheticScenarioDefinitions`, `syntheticScenarioMatrixSummary`, and
+  `syntheticScenarioPolicyOutcomes`.
+- `examples/synthetic-scenario-browser/index.ts` exports
+  `syntheticScenarioBrowserModel`, `syntheticScenarioBrowserScenarioOrder`,
+  `syntheticScenarioBrowserRows`, and `syntheticScenarioBrowserCards`.
+
+These exports are importable models for tests, documentation, local
+inspection, and future preview tooling. All preview paths remain synthetic and
+local-only.
+
 The ambient demo summary includes safety flags for real sensing, real action
 execution, raw sensitive content, and performed effects so developers can verify
 that the example teaches product state without adding product capability.
@@ -57,3 +90,21 @@ Validate all example TypeScript with:
 ```sh
 pnpm examples:typecheck
 ```
+
+The checked-in local dev UI HTML files are generated fixtures. Check them
+against the current renderer output with:
+
+```sh
+pnpm examples:check-fixtures
+```
+
+Regenerate them after intentional renderer or synthetic fixture changes with:
+
+```sh
+pnpm examples:write-fixtures
+```
+
+The fixture script is local-only. It renders synthetic mock state and must not
+access the network, call adapters, persist sensitive content, or execute
+actions. `pnpm test` runs the fixture drift check so CI can catch checked-in
+HTML drift.

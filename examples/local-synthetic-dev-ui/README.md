@@ -13,6 +13,7 @@ This example is development-only:
 
 - synthetic fixtures only
 - no real sensing
+- no real adapter I/O
 - no real action execution
 - approval does not execute
 
@@ -24,4 +25,15 @@ Validate it with:
 
 ```sh
 pnpm examples:typecheck
+pnpm examples:check-fixtures
 ```
+
+Regenerate the checked-in HTML after renderer or synthetic fixture changes with:
+
+```sh
+pnpm examples:write-fixtures
+```
+
+The fixture generation path is local-only. It re-renders synthetic mock state
+and must not access the network, call adapters, persist sensitive content, or
+execute actions.
