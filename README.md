@@ -5,9 +5,11 @@ prompt, it observes user-approved context, detects situations where help may be
 useful, decides whether intervention is justified, and routes actions through a
 permission-aware policy layer.
 
-This repository currently contains only an extensible monorepo skeleton. It
-does not yet capture screens, record audio or video, connect accounts, or
-execute real-world actions.
+This repository currently contains provider-neutral contracts, deterministic
+mocks, dry-run action routing, reusable synthetic e2e state, a generated local
+synthetic dev UI fixture, and tests for the safety boundary. It does not yet
+capture screens, record audio or video, connect accounts, persist sensitive
+context, invoke models, or execute real-world actions.
 
 ## Principles
 
@@ -47,12 +49,47 @@ their logos or brand assets.
 
 | Area | Responsibility |
 | --- | --- |
-| `apps/desktop` | Future Tauri or Electron desktop shell |
-| `packages` | Provider-neutral domain logic and UI contracts |
-| `adapters` | Interface-only boundaries for third-party systems and protocols |
-| `services` | Sensor and capability service contracts |
+| `apps/desktop` | Desktop placeholder shell and synthetic ambient flow models |
+| `packages` | Provider-neutral domain logic, policy, dry-run routing, and UI contracts |
+| `adapters` | Mock-only boundaries for third-party systems and protocols |
+| `services` | Sensor and capability service contracts with fixture-only mocks |
 | `docs` | Product, architecture, and permission decisions |
-| `examples` | Future integration and usage examples |
+| `examples` | Synthetic examples and fixture-only dev UI for current contracts |
+
+## Current Status
+
+Implemented today:
+
+- Provider-neutral TypeScript package contracts for perception, event
+  detection, context assembly, decision suggestions, permissions, policy
+  evaluation, scoped memory, action proposals, dry-run routing, UI state, and
+  synthetic integration state.
+- A reusable synthetic e2e runner in `packages/integration-contract` that
+  returns typed `UiStateModel` or the full synthetic demo result.
+- Deterministic tests for policy outcomes, confirmation handling, context
+  minimization, perception filtering, action routing, adapter manifests, UI
+  models, desktop placeholders, and the synthetic end-to-end flow.
+- Mock-only `services/` and `adapters/` packages that expose explicit
+  contracts without connecting to real sensors, accounts, tools, or external
+  services.
+- A desktop placeholder model in `apps/desktop` that surfaces safety
+  disclosure, visible controls, synthetic ambient state, permissions, audit
+  timeline, and dry-run action state.
+- Synthetic examples under `examples/`, including a generated static local dev
+  UI fixture rendered from the synthetic e2e runner output.
+
+Not implemented yet:
+
+- Real screen, microphone, camera, message, application, token, or device
+  sensing.
+- Real account connections, external service calls, model invocation,
+  persistence, remote transmission, or credential access.
+- Real action execution, including filesystem changes, messages, payments,
+  shell commands, system changes, device control, or third-party agent runtime
+  execution.
+- A production desktop runtime, permission grant lifecycle, or confirmation UI.
+- Real capability adapters for Screenpipe, ActivityWatch, MCP, Home Assistant,
+  Node-RED, OpenClaw, Hermes, Open Interpreter, or similar systems.
 
 ## Getting Started
 
@@ -61,9 +98,41 @@ Requirements: Node.js 20+ and pnpm 10+.
 ```sh
 pnpm install
 pnpm typecheck
+pnpm test
+pnpm examples:typecheck
 ```
 
-See [docs/architecture.md](docs/architecture.md) for the intended data flow and
-[docs/third-party-license-audit.md](docs/third-party-license-audit.md) for
+`pnpm typecheck` runs the repository TypeScript check and then runs
+`pnpm examples:typecheck`. `pnpm test` runs each package or app test script
+that exists in the workspace.
+
+Start with [docs/onboarding.md](docs/onboarding.md) for the new developer
+guide, [docs/architecture.md](docs/architecture.md) for the intended data flow,
+[docs/permissions-model.md](docs/permissions-model.md) for the safety boundary,
+and [docs/third-party-license-audit.md](docs/third-party-license-audit.md) for
 third-party reference boundaries. Read [AGENTS.md](AGENTS.md) before
 contributing with an AI coding agent.
+
+## Synthetic E2E Flow
+
+The synthetic end-to-end flow is a contract walkthrough, not a product
+capability demo. It links a mock permission grant, synthetic observation, event
+candidate, minimized context snapshot, action proposal, policy evaluation,
+dry-run action result, and UI/audit model. It proves that the pieces can
+compose while preserving the current safety boundary: fixture-only data, no raw
+sensitive content, no persistence or transmission, and zero performed effects.
+
+Real sensing and action execution are intentionally absent because Vigilith's
+product model is consent-first and policy-controlled. Before any real capture
+or execution path is added, the project needs visible status, denial and
+revocation controls, retention rules, permission documentation, policy tests,
+and confirmation UI for protected actions.
+
+## Next Roadmap
+
+The intended next sequence is:
+
+1. Add confirmation UI that records explicit, revocable review state without
+   treating approval as execution.
+2. Add real capability adapters only after grants, visible status, revocation,
+   retention, policy gating, and failure-path tests are in place.

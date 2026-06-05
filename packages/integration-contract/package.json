@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Synthetic end-to-end contract tests for consent-first integration",
+  "exports": "./src/index.ts",
   "dependencies": {
     "@vigilith/action-router": "workspace:*",
     "@vigilith/actions": "workspace:*",

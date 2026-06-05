@@ -34,14 +34,14 @@ existing user changes are not overwritten.
 ```sh
 pnpm typecheck
 pnpm test
-pnpm lint
-pnpm build
-pnpm --recursive --if-present test
 pnpm examples:typecheck
 git diff --check
 git status --short
 git diff --stat
 ```
+
+`pnpm build` currently aliases `pnpm typecheck`. The repository does not
+currently define a separate `pnpm lint` script.
 
 The final summary should list modified files, validation results, whether any
 forbidden directory was touched, remaining TODOs, and any security, privacy, or

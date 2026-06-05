@@ -1,10 +1,11 @@
 # Third-Party License Audit
 
-审计日期：2026-06-04
+审计日期：2026-06-05
 
-本审计覆盖 Vigilith 上级目录中的 5 个开源项目。结论基于本地仓库在下列
-commit 的许可证文件、README 许可说明以及根目录和工作区 package metadata。
-这是一份工程合规记录，不替代专业法律意见。
+本审计覆盖 Vigilith 上级目录中的 5 个开源项目，以及本仓库 CI workflow
+引用的 GitHub Actions 工具。结论基于本地仓库在下列 commit 的许可证文件、
+README 许可说明以及根目录和工作区 package metadata；CI 工具结论基于对应
+上游 tag 的 LICENSE 文件。这是一份工程合规记录，不替代专业法律意见。
 
 ## 审计原则
 
@@ -177,6 +178,30 @@ LICENSE`。但是，任何不在明确许可边界内的单个文件仍必须按
   API 读取用户授权的数据。不得读取、复制、打包或依赖 `ee/` 内容；若未来
   需要企业功能，必须先取得书面商业授权。
 
+## GitHub Actions CI Tooling
+
+- **项目名：** GitHub Actions Checkout
+- **上游：** https://github.com/actions/checkout
+- **审计 tag：** `v4`
+- **审计 ref：** `34e114876b0b11c390a56381ad16ebd13914f8d5`
+- **已读取：** 上游 `LICENSE`
+- **许可证类型：** MIT License
+- **Vigilith 使用方式：** `.github/workflows/ci.yml` 中的
+  `actions/checkout@v4`，仅用于 CI 源码 checkout。
+- **是否合并源码：** 否。workflow 只引用 action，不复制、修改或再分发其
+  源码、素材或品牌资产。
+
+- **项目名：** GitHub Actions Setup Node
+- **上游：** https://github.com/actions/setup-node
+- **审计 tag：** `v4`
+- **审计 ref：** `49933ea5288caeca8642d1e84afbd3f7d6820020`
+- **已读取：** 上游 `LICENSE`
+- **许可证类型：** MIT License
+- **Vigilith 使用方式：** `.github/workflows/ci.yml` 中的
+  `actions/setup-node@v4`，仅用于 CI Node.js 环境准备。
+- **是否合并源码：** 否。workflow 只引用 action，不复制、修改或再分发其
+  源码、素材或品牌资产。
+
 ## Vigilith 当前合规状态
 
 - 这 5 个本地项目均不是 Vigilith 的 package dependency。
@@ -184,5 +209,6 @@ LICENSE`。但是，任何不在明确许可边界内的单个文件仍必须按
   提示词、素材、Logo 或品牌资产。AGPL 项目 Open Interpreter 的 adapter
   明确只允许独立进程、CLI 或外部服务边界。
 - 当前没有由这 5 个项目触发的版权或 NOTICE 文本传播义务。
-- 当前唯一直接第三方 package dependency 是 TypeScript；详见根目录
+- 当前唯一直接第三方 package dependency 是 TypeScript；CI workflow 另引用
+  `actions/checkout@v4` 和 `actions/setup-node@v4` 作为开发工具。详见根目录
   `THIRD_PARTY_NOTICES.md`。

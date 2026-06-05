@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { mockUiState } from "./mock-state.ts";
+import { renderSyntheticDevUiHtml } from "./static-html.ts";
 import { policyOutcomeToAuditOutcome } from "./view-models.ts";
 
 test("mock UI state keeps real sensors unrequested", () => {
@@ -82,4 +83,34 @@ test("mock audit timeline explains every synthetic flow step", () => {
     assert.ok(item.explanation.length > 0);
     assert.equal(item.sensitiveDetailsRedacted, true);
   }
+});
+
+test("synthetic dev UI renderer keeps safety boundaries visible", () => {
+  const html = renderSyntheticDevUiHtml(mockUiState);
+
+  for (const section of [
+    "Safety boundary",
+    "Consent/permission panel",
+    "Context snapshot",
+    "Intervention suggestion",
+    "Policy decision",
+    "Dry-run action",
+    "Audit timeline",
+  ]) {
+    assert.match(html, new RegExp(section, "i"));
+  }
+
+  for (const requiredText of [
+    "synthetic fixtures only",
+    "no real sensing",
+    "no real action execution",
+    "approval does not execute",
+  ]) {
+    assert.match(html, new RegExp(requiredText, "i"));
+  }
+
+  assert.match(html, /Would execute<\/dt><dd>false<\/dd>/i);
+  assert.match(html, /Performed effects<\/dt><dd>0<\/dd>/i);
+  assert.match(html, /disabled synthetic controls/i);
+  assert.doesNotMatch(html, /<script/i);
 });

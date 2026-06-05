@@ -9,9 +9,14 @@ real sensors or actions:
   mock context.
 - `dry-run-action-flow`: produces an audit-friendly preview that can never
   execute.
+- `synthetic-e2e-demo`: runs the reusable integration-contract demo runner and
+  exposes either typed `UiStateModel` or the full synthetic demo result.
 - `ambient-desktop-demo`: composes a complete synthetic desktop experience:
   explicit consent, minimized context, suggestion, policy decision, dry-run
   action, and audit timeline.
+- `local-synthetic-dev-ui`: renders the integration-contract synthetic runner's
+  `UiStateModel` as a generated static local HTML fixture for development
+  review.
 
 Examples use synthetic data only. They do not connect adapters, call services,
 persist sensitive content, transmit data, or execute actions.
@@ -19,6 +24,9 @@ persist sensitive content, transmit data, or execute actions.
 The ambient demo summary includes safety flags for real sensing, real action
 execution, raw sensitive content, and performed effects so developers can verify
 that the example teaches product state without adding product capability.
+
+The local synthetic dev UI is also fixture-only. Its visible review controls
+are disabled, and approval does not execute.
 
 Validate all example TypeScript with:
 

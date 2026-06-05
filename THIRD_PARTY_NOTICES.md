@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Last reviewed: 2026-06-04
+Last reviewed: 2026-06-05
 
 This file records third-party software incorporated into or directly depended
 on by Vigilith, plus external projects referenced by compatibility adapters.
@@ -21,6 +21,26 @@ It does not replace the license files supplied by third parties.
 If TypeScript or a derivative is redistributed with Vigilith, include its
 applicable Apache-2.0 license, attribution notices, modified-file notices, and
 upstream third-party notices.
+
+## Development And CI Tooling
+
+### GitHub Actions Checkout
+
+- Action: `actions/checkout@v4`
+- Reviewed tag: `v4`
+- Upstream: https://github.com/actions/checkout
+- License: MIT License
+- Use in Vigilith: development-only CI source checkout step
+- Source incorporated: no
+
+### GitHub Actions Setup Node
+
+- Action: `actions/setup-node@v4`
+- Reviewed tag: `v4`
+- Upstream: https://github.com/actions/setup-node
+- License: MIT License
+- Use in Vigilith: development-only CI Node.js setup step
+- Source incorporated: no
 
 ## External Reference And Adapter Targets
 

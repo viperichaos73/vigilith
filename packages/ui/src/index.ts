@@ -1,4 +1,5 @@
 export { mockUiState } from "./mock-state.ts";
+export { renderSyntheticDevUiHtml } from "./static-html.ts";
 export { policyOutcomeToAuditOutcome } from "./view-models.ts";
 export type {
   AmbientMode,

@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vigilith Local Synthetic Dev UI</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f6f7f3;
+      --surface: #ffffff;
+      --surface-muted: #eef3ef;
+      --text: #18211f;
+      --muted: #5f6e68;
+      --line: #d9dfda;
+      --teal: #0f766e;
+      --teal-soft: #d9f2ec;
+      --amber: #b45309;
+      --amber-soft: #fff2cf;
+      --rose: #be123c;
+      --rose-soft: #ffe4e6;
+      --blue: #1d4ed8;
+      --blue-soft: #dbeafe;
+      --ink: #27312e;
+      font-family:
+        Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--text);
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    .page {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 24px 0 40px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 16px;
+      align-items: start;
+      margin-bottom: 18px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+
+    h1 {
+      font-size: clamp(1.55rem, 4vw, 2.25rem);
+      line-height: 1.08;
+      font-weight: 760;
+    }
+
+    h2 {
+      font-size: 1rem;
+      line-height: 1.2;
+      font-weight: 720;
+    }
+
+    h3 {
+      font-size: 0.9rem;
+      line-height: 1.25;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      max-width: 760px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      min-height: 28px;
+      align-items: center;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      padding: 4px 10px;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.78rem;
+      font-weight: 680;
+      white-space: nowrap;
+    }
+
+    .badge.safe {
+      border-color: #99d9c8;
+      background: var(--teal-soft);
+      color: var(--teal);
+    }
+
+    .badge.review,
+    .badge.dry-run {
+      border-color: #f1c77c;
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .badge.blocked {
+      border-color: #f5b5c0;
+      background: var(--rose-soft);
+      color: var(--rose);
+    }
+
+    .boundary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--line);
+      margin-bottom: 18px;
+    }
+
+    .boundary-flag {
+      min-height: 72px;
+      padding: 12px;
+      background: var(--surface);
+    }
+
+    .boundary-flag strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 0.88rem;
+    }
+
+    .boundary-flag span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.35;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 0.86fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .column {
+      display: grid;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfcfa;
+    }
+
+    .panel-body {
+      display: grid;
+      gap: 14px;
+      padding: 16px;
+    }
+
+    .summary {
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: minmax(120px, 0.42fr) minmax(0, 1fr);
+      gap: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .kv dt,
+    .kv dd {
+      margin: 0;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .kv dt {
+      background: var(--surface-muted);
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .kv dd {
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .kv dt:last-of-type,
+    .kv dd:last-of-type {
+      border-bottom: 0;
+    }
+
+    .list {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .list li {
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfa;
+      line-height: 1.45;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .table th,
+    .table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+
+    .table th {
+      background: var(--surface-muted);
+      color: var(--muted);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+    }
+
+    .table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .prompt {
+      display: grid;
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfa;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .control {
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 12px;
+      background: var(--surface-muted);
+      color: var(--muted);
+      font-weight: 700;
+      cursor: not-allowed;
+    }
+
+    .control.primary {
+      border-color: #99d9c8;
+      background: var(--teal-soft);
+      color: var(--teal);
+    }
+
+    .timeline {
+      display: grid;
+      gap: 0;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .timeline li {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      gap: 12px;
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .timeline li:last-child {
+      border-bottom: 0;
+    }
+
+    .timeline time {
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.35;
+    }
+
+    .timeline p {
+      margin-top: 5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 880px) {
+      .topbar,
+      .dashboard,
+      .split,
+      .boundary-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .kv {
+        grid-template-columns: 1fr;
+      }
+
+      .kv dt {
+        border-bottom: 0;
+        padding-bottom: 3px;
+      }
+
+      .kv dd {
+        padding-top: 3px;
+      }
+
+      .timeline li {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div>
+        <h1>Vigilith Local Synthetic Dev UI</h1>
+        <p class="subtitle">Synthetic e2e flow assembled a dry-run-only action preview. This page renders the existing UiStateModel locally, with no connected sensing runtime, desktop adapter, provider adapter I/O, or action execution path.</p>
+      </div>
+      <div class="badge-row" aria-label="Ambient status">
+        <span class="badge safe">active</span>
+        <span class="badge safe">synthetic fixtures only</span>
+        <span class="badge review">approval does not execute</span>
+      </div>
+    </header>
+
+    <section class="boundary-strip" aria-label="Safety boundary">
+      <div class="boundary-flag">
+        <strong>synthetic fixtures only</strong>
+        <span>synthetic fixtures only</span>
+      </div>
+      <div class="boundary-flag">
+        <strong>no real sensing</strong>
+        <span>Real sensing available: false</span>
+      </div>
+      <div class="boundary-flag">
+        <strong>no real action execution</strong>
+        <span>Real action execution available: false</span>
+      </div>
+      <div class="boundary-flag">
+        <strong>approval does not execute</strong>
+        <span>Review controls are disabled and record no effects.</span>
+      </div>
+    </section>
+
+    <div class="dashboard">
+      <div class="column">
+        <section class="panel" aria-label="Safety boundary">
+    <div class="panel-header">
+      <h2>Safety boundary</h2>
+      <div class="badge-row"><span class="badge safe">Synthetic e2e boundary</span></div>
+    </div>
+    <div class="panel-body"><p class="summary">This model is assembled from synthetic fixtures and dry-run results only.</p>
+    <dl class="kv"><dt>Data source</dt><dd>synthetic fixtures only</dd><dt>No real sensing</dt><dd>true</dd><dt>No real action execution</dt><dd>true</dd><dt>Persists sensitive data</dt><dd>false</dd><dt>Transmits sensitive data</dt><dd>false</dd></dl></div>
+  </section>
+        <section class="panel" aria-label="Consent/permission panel">
+    <div class="panel-header">
+      <h2>Consent/permission panel</h2>
+      <div class="badge-row"><span class="badge safe">always visible</span></div>
+    </div>
+    <div class="panel-body"><p class="summary">The synthetic observation grant is visible and revocable.</p>
+    <h3>Grant usage</h3>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Capability</th>
+          <th>Scope</th>
+          <th>State</th>
+          <th>Used for</th>
+        </tr>
+      </thead>
+      <tbody><tr>
+    <td>Synthetic application observation<br><span class="summary">grant-synthetic-observation</span></td>
+    <td>Synthetic application summary metadata only</td>
+    <td><span class="badge safe">granted</span></td>
+    <td>Assemble the minimized context snapshot Revocable: true</td>
+  </tr><tr>
+    <td>Revoked synthetic example<br><span class="summary">grant-revoked-example</span></td>
+    <td>No future access</td>
+    <td><span class="badge blocked">revoked</span></td>
+    <td>Demonstrate revocation state visibility Revocable: true</td>
+  </tr></tbody>
+    </table>
+    <h3>Consent states</h3>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Capability</th>
+          <th>State</th>
+          <th>Scope</th>
+          <th>Destinations</th>
+        </tr>
+      </thead>
+      <tbody><tr>
+    <td>Synthetic application observation<br><span class="summary">synthetic-application-observation</span></td>
+    <td><span class="badge safe">granted</span></td>
+    <td>Synthetic application summary metadata only<br><span class="summary">Discarded when the synthetic test process exits.</span></td>
+    <td>local-ephemeral-only</td>
+  </tr><tr>
+    <td>Revoked synthetic example<br><span class="summary">revoked-synthetic-example</span></td>
+    <td><span class="badge">revoked</span></td>
+    <td>No future access<br><span class="summary">No data is collected.</span></td>
+    <td>none</td>
+  </tr><tr>
+    <td>Screen capture<br><span class="summary">screen-capture</span></td>
+    <td><span class="badge">not requested</span></td>
+    <td>No screen access<br><span class="summary">No data is collected.</span></td>
+    <td>none</td>
+  </tr><tr>
+    <td>Microphone<br><span class="summary">microphone</span></td>
+    <td><span class="badge">not requested</span></td>
+    <td>No microphone access<br><span class="summary">No data is collected.</span></td>
+    <td>none</td>
+  </tr><tr>
+    <td>Camera<br><span class="summary">camera</span></td>
+    <td><span class="badge">not requested</span></td>
+    <td>No camera access<br><span class="summary">No data is collected.</span></td>
+    <td>none</td>
+  </tr></tbody>
+    </table>
+    <h3>Pending review</h3>
+    <section class="prompt" aria-label="Review the synthetic dry-run preview?">
+    <div class="badge-row">
+      <span class="badge review">pending</span>
+      <span class="badge safe">risk: low</span>
+      <span class="badge review">approval does not execute</span>
+    </div>
+    <h3>Review the synthetic dry-run preview?</h3>
+    <p class="summary">Approval of this prompt does not execute, persist, or transmit anything.</p>
+    <dl class="kv"><dt>Capability</dt><dd>Review synthetic dry-run preview</dd><dt>Requested scope</dt><dd>Synthetic summary metadata only</dd><dt>Destinations</dt><dd>local-ephemeral-only</dd><dt>Retention</dt><dd>Discarded when the synthetic test process exits.</dd><dt>Can deny</dt><dd>true</dd><dt>Can revoke after grant</dt><dd>true</dd><dt>Approval does not execute</dt><dd>true</dd></dl>
+    <h3>Consequences</h3>
+    <ul class="list"><li>Reviews a local dry-run preview only</li></ul>
+    <div class="controls" aria-label="Disabled synthetic controls">
+      <button class="control primary" type="button" disabled>Approve mock review once (disabled)</button>
+      <button class="control" type="button" disabled>Deny (disabled)</button>
+    </div>
+  </section></div>
+  </section>
+        <section class="panel" aria-label="Context snapshot">
+    <div class="panel-header">
+      <h2>Context snapshot</h2>
+      <div class="badge-row"><span class="badge safe">synthetic</span></div>
+    </div>
+    <div class="panel-body"><p class="summary">A synthetic task summary is ready for local review.</p>
+    <dl class="kv"><dt>Snapshot id</dt><dd>snapshot-synthetic-task</dd><dt>Assembled at</dt><dd>2026-06-04T12:00:00.000Z</dd><dt>Max sensitivity</dt><dd>personal</dd><dt>Raw sensitive content included</dt><dd>false</dd><dt>Retention</dt><dd>Held in process memory for the synthetic test only.</dd><dt>Used grants</dt><dd>grant-synthetic-observation, grant-local_draft:create</dd></dl>
+    <div class="split">
+      <section>
+        <h3>Included context</h3>
+        <ul class="list"><li>A synthetic task summary is ready for local review.</li></ul>
+      </section>
+      <section>
+        <h3>Omitted context</h3>
+        <ul class="list"></ul>
+      </section>
+    </div></div>
+  </section>
+      </div>
+      <div class="column">
+        <section class="panel" aria-label="Intervention suggestion">
+    <div class="panel-header">
+      <h2>Intervention suggestion</h2>
+      <div class="badge-row"><span class="badge safe">suggested</span></div>
+    </div>
+    <div class="panel-body"><h3>Review synthetic local draft preview</h3>
+    <dl class="kv"><dt>Why now</dt><dd>Synthetic task looks ready for a local draft suggestion.</dd><dt>Why intervene</dt><dd>A local dry-run preview can be shown without changing external state.</dd><dt>Proposed action</dt><dd>Dry run completed without executing the proposed action.</dd><dt>Risk</dt><dd>low</dd><dt>Context snapshot</dt><dd>snapshot-synthetic-task</dd><dt>Used grants</dt><dd>grant-synthetic-observation, grant-local_draft:create</dd></dl></div>
+  </section>
+        <section class="panel" aria-label="Policy decision">
+    <div class="panel-header">
+      <h2>Policy decision</h2>
+      <div class="badge-row"><span class="badge safe">allowed</span></div>
+    </div>
+    <div class="panel-body"><dl class="kv"><dt>Decision id</dt><dd>policy-action-create_local_draft</dd><dt>Evaluated at</dt><dd>2026-06-04T12:00:00.000Z</dd><dt>Matched rule</dt><dd>policy-engine-gate</dd><dt>Requires confirmation</dt><dd>false</dd><dt>Reason</dt><dd>active_grant_and_policy_allow_action</dd><dt>Used grants</dt><dd>grant-local_draft:create</dd></dl>
+    <h3>Blockers</h3>
+    <ul class="list"><li>None</li></ul></div>
+  </section>
+        <section class="panel" aria-label="Dry-run action">
+    <div class="panel-header">
+      <h2>Dry-run action</h2>
+      <div class="badge-row"><span class="badge dry-run">dry run</span></div>
+    </div>
+    <div class="panel-body"><dl class="kv"><dt>Action id</dt><dd>action-create_local_draft</dd><dt>Summary</dt><dd>Dry run completed without executing the proposed action.</dd><dt>Would execute</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd><dt>Execution prevented</dt><dd>Dry run completed without executing the proposed action.</dd><dt>Policy decision</dt><dd>policy-action-create_local_draft</dd></dl></div>
+  </section>
+        <section class="panel" aria-label="Audit timeline">
+    <div class="panel-header">
+      <h2>Audit timeline</h2>
+      <div class="badge-row"><span class="badge safe">always visible</span></div>
+    </div>
+    <div class="panel-body"><p class="summary">Consent, minimized context, event detection, policy, and dry-run action are auditable.</p>
+    <ol class="timeline"><li>
+    <time datetime="2026-06-04T12:00:00.000Z">2026-06-04T12:00:00.000Z</time>
+    <div>
+      <div class="badge-row">
+        <span class="badge">consent</span>
+        <span class="badge safe">allowed</span>
+        <span class="badge safe">risk: low</span>
+      </div>
+      <h3>Mock grant used</h3>
+      <p>Used a synthetic observation grant. The grant is visible and revocable.</p>
+      <p>Related: grant-synthetic-observation. Sensitive details redacted: true.</p>
+    </div>
+  </li><li>
+    <time datetime="2026-06-04T12:00:00.000Z">2026-06-04T12:00:00.000Z</time>
+    <div>
+      <div class="badge-row">
+        <span class="badge">context</span>
+        <span class="badge safe">info</span>
+        <span class="badge safe">risk: low</span>
+      </div>
+      <h3>Minimized context assembled</h3>
+      <p>Context contains summaries and metadata only. Raw payload references are not included.</p>
+      <p>Related: snapshot-synthetic-task. Sensitive details redacted: true.</p>
+    </div>
+  </li><li>
+    <time datetime="2026-06-04T12:00:00.000Z">2026-06-04T12:00:00.000Z</time>
+    <div>
+      <div class="badge-row">
+        <span class="badge">event</span>
+        <span class="badge safe">info</span>
+        <span class="badge safe">risk: low</span>
+      </div>
+      <h3>Synthetic event candidate emitted</h3>
+      <p>Synthetic task looks ready for a local draft suggestion. The interrupt result is only a suggestion and does not authorize action.</p>
+      <p>Related: event-synthetic-task-ready, snapshot-synthetic-task. Sensitive details redacted: true.</p>
+    </div>
+  </li><li>
+    <time datetime="2026-06-04T12:00:00.000Z">2026-06-04T12:00:00.000Z</time>
+    <div>
+      <div class="badge-row">
+        <span class="badge">policy</span>
+        <span class="badge safe">allowed</span>
+        <span class="badge safe">risk: low</span>
+      </div>
+      <h3>Policy gate evaluated proposal</h3>
+      <p>active_grant_and_policy_allow_action The policy outcome is mapped to audit presentation only.</p>
+      <p>Related: policy-action-create_local_draft, action-create_local_draft. Sensitive details redacted: true.</p>
+    </div>
+  </li><li>
+    <time datetime="2026-06-04T12:00:00.000Z">2026-06-04T12:00:00.000Z</time>
+    <div>
+      <div class="badge-row">
+        <span class="badge">action</span>
+        <span class="badge dry-run">dry run</span>
+        <span class="badge safe">risk: low</span>
+      </div>
+      <h3>Action recorded as dry run</h3>
+      <p>Dry run completed without executing the proposed action. The router records no performed effects.</p>
+      <p>Related: action-create_local_draft, policy-action-create_local_draft. Sensitive details redacted: true.</p>
+    </div>
+  </li></ol></div>
+  </section>
+      </div>
+    </div>
+
+    <p class="footer-note">Development fixture rendered from <code>@vigilith/ui</code>. Opening this file does not request permissions, start collection, transmit data, persist sensitive content, or execute actions.</p>
+  </main>
+</body>
+</html>

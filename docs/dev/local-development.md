@@ -26,16 +26,14 @@ Run the full local validation set before finishing a change:
 ```sh
 pnpm typecheck
 pnpm test
-pnpm lint
-pnpm build
-pnpm --recursive --if-present test
 pnpm examples:typecheck
 ```
 
-`lint` currently performs the repository's strict TypeScript static check. A
-separate linter has not been selected. `build` verifies the current source
-skeleton without producing desktop binaries. Root `typecheck`, `lint`, and
-`build` include the dedicated examples TypeScript project.
+`pnpm typecheck` runs the root TypeScript project and then
+`pnpm examples:typecheck`. `pnpm test` runs `pnpm --recursive --if-present
+test`, so it executes only packages and apps that currently define a test
+script. `pnpm build` is available as an alias for `pnpm typecheck`; a separate
+linter has not been selected.
 
 Package tests can be run directly while iterating:
 
@@ -71,3 +69,18 @@ policy, dry-run action, and audit timeline while reporting:
 - raw sensitive content omitted;
 - zero performed effects;
 - local-memory-only fixture data.
+
+`examples/synthetic-e2e-demo` exposes the reusable integration-contract runner.
+`examples/local-synthetic-dev-ui` renders that runner's `UiStateModel` to a
+checked-in static HTML fixture for local review. The fixture contains no script
+and is not a desktop runtime.
+
+## Development Roadmap
+
+The next implementation sequence is:
+
+1. Add confirmation UI that records explicit review and revocation-aware
+   receipt state without treating approval as execution.
+2. Add real capability adapters only after permission lifecycle, visible
+   status, retention, revocation, policy gating, and failure-path tests are in
+   place.

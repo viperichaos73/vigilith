@@ -51,7 +51,7 @@ authorization outcomes.
 
 ## Synthetic E2E Contract
 
-The current integration branch includes a minimal synthetic flow:
+The current repository includes a reusable synthetic flow:
 
 ```text
 mock permission grant
@@ -67,9 +67,11 @@ mock permission grant
 The flow is fixture-only. It does not read a real screen, microphone, camera,
 message, token balance, device state, external service, or desktop framework.
 It does not write raw screen/message/audio/credential/token/full-prompt data.
-`shouldInterrupt` is only a suggestion; it cannot authorize an action.
-Every action proposal must pass through the policy engine or a fail-closed
-policy-gate adapter before the dry-run router records a result.
+It reports real sensing and real action execution as unavailable, keeps data
+local and ephemeral, and records zero performed effects. `shouldInterrupt` is
+only a suggestion; it cannot authorize an action. Every action proposal must
+pass through the policy engine or a fail-closed policy-gate adapter before the
+dry-run router records a result.
 
 ## Adapter Policy
 
@@ -86,6 +88,16 @@ integrations implement contracts exposed by provider-neutral packages.
 
 ## Current State
 
-All implementations are placeholders, mocks, or dry-run contracts. No real
-observation, storage, model invocation, external I/O, desktop integration, or
-action execution occurs yet.
+Implemented today: provider-neutral contracts, deterministic mocks, policy
+evaluation, confirmation request/receipt checks, dry-run action routing,
+synthetic UI/audit models, a reusable synthetic e2e runner, a generated local
+synthetic dev UI fixture, a desktop placeholder shell, mock-only adapter
+manifests, and synthetic examples.
+
+Not implemented today: real observation, account connection, storage of
+sensitive context, model invocation, external I/O, production desktop
+integration, confirmation UI, or action execution.
+
+The next intended sequence is confirmation UI, then real capability adapters
+that plug into the already documented permission, policy, retention,
+revocation, and audit boundaries.

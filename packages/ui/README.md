@@ -11,6 +11,9 @@ Framework-neutral presentation contracts for Vigilith user experiences.
 - Provide synthetic, local-only mock state for UI development and tests.
 - Carry a `SafetyBoundaryModel` so development renderers can visibly state that
   real sensing and real action execution are unavailable.
+- Render an existing synthetic `UiStateModel` to static local HTML for
+  development review without adding a runtime, adapter, or action execution
+  path.
 - Allow a future Tauri or Electron app to choose its own rendering framework.
 
 ## Trust Boundary
@@ -33,6 +36,11 @@ Permission prompts explicitly model denial, one-time approval labels,
 post-grant revocation, local-only data destinations, and the fact that approval
 does not execute an action. Renderers should keep the deny path at the same
 prominence as approval in development and production surfaces.
+
+`renderSyntheticDevUiHtml` is a development renderer for local inspection of an
+existing `UiStateModel`. It emits inert static HTML, includes no scripts, and
+must continue to show "synthetic fixtures only", "no real sensing", "no real
+action execution", and "approval does not execute" in the generated page.
 
 ## Outcome And Risk Vocabulary
 
@@ -66,5 +74,6 @@ synthetic UI state reports only a maximum sensitivity summary and keeps
   `policyOutcomeToAuditOutcome`
 - `UiStateModel`, `UiIntent`, and `UiIntentSink`
 - `mockUiState`
+- `renderSyntheticDevUiHtml`
 
 This package contains no desktop shell and performs no sensing or actions.

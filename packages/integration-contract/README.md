@@ -1,6 +1,7 @@
 # @vigilith/integration-contract
 
-Synthetic end-to-end contract tests for the current integration branch.
+Synthetic end-to-end contracts and a reusable demo runner for the current
+integration branch.
 
 The package composes only mock and dry-run components:
 
@@ -15,6 +16,40 @@ The package composes only mock and dry-run components:
 It does not read real sensors, call real desktop APIs, transmit data, persist raw
 context, or execute actions. The tests assert that every action proposal requires
 policy evaluation and that final action results keep `executed: false`.
+
+## Synthetic Demo Runner
+
+`runSyntheticE2eDemo()` is the reusable runner for dev UI and examples. By
+default it returns `Promise<UiStateModel>`. Passing `{ output: "demo_result" }`
+returns the full `SyntheticE2eDemoResult`.
+
+Inputs:
+
+- `actionKind`: one of the built-in synthetic action fixtures, defaulting to
+  `create_local_draft`.
+- `occurredAt`, `windowStartsAt`, `windowEndsAt`: deterministic ISO timestamps.
+- `purpose`: fixture purpose, defaulting to `synthetic-assist`.
+- `observationSummary`, `eventSummary`: minimized synthetic summaries.
+- `output`: `ui_state` or `demo_result`.
+
+Outputs:
+
+- typed `UiStateModel` for framework-neutral UI rendering.
+- full demo result with the synthetic source, grant, event candidate, fixture
+  flow, action proposal, action-router dry-run result, UI state, and safety
+  boundary.
+
+Safety boundary:
+
+- uses only in-process synthetic fixtures and mock providers.
+- does not connect real sensing, desktop APIs, adapters, network, file-system
+  persistence, accounts, credentials, token balances, or external services.
+- routes every action proposal through `@vigilith/policy-engine` via
+  `@vigilith/action-router`.
+- keeps action routing dry-run only with `executed: false` and no performed
+  effects.
+- emits minimized context summaries and metadata only; payload references are
+  omitted before context or UI output.
 
 ## Contract Flow
 
