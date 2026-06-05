@@ -3,7 +3,10 @@ import test from "node:test";
 
 import { mockUiState } from "./mock-state.ts";
 import { renderSyntheticDevUiHtml } from "./static-html.ts";
-import { policyOutcomeToAuditOutcome } from "./view-models.ts";
+import {
+  policyOutcomeToAuditOutcome,
+  policyOutcomeToUiState,
+} from "./view-models.ts";
 
 test("mock UI state keeps real sensors unrequested", () => {
   const sensitiveCapabilities = ["screen-capture", "microphone", "camera"];
@@ -59,10 +62,74 @@ test("mock policy and dry run explain why no action executes", () => {
   assert.match(mockUiState.dryRunAction.executionPreventedReason, /dry run/i);
 });
 
+test("mock confirmation reviews expose every policy outcome UI state", () => {
+  assert.deepEqual(
+    mockUiState.confirmationReviews.map((review) => review.policyOutcome),
+    ["allowed", "requires_confirmation", "blocked"],
+  );
+  assert.deepEqual(
+    mockUiState.confirmationReviews.map((review) => review.policyOutcomeUiState),
+    [
+      "allowed_without_confirmation",
+      "requires_confirmation",
+      "blocked_by_policy",
+    ],
+  );
+
+  for (const review of mockUiState.confirmationReviews) {
+    assert.equal(review.policyOutcomeUiState, policyOutcomeToUiState(review.policyOutcome));
+    assert.equal(review.approvalDoesNotExecute, true);
+    assert.equal(review.denialPathVisible, true);
+    assert.equal(review.revokeControlVisible, true);
+    assert.equal(review.pauseControlVisible, true);
+    assert.equal(review.controls.deny.visible, true);
+    assert.equal(review.controls.revoke.visible, true);
+    assert.equal(review.controls.pause.visible, true);
+    assert.equal(review.controls.approve.behavior, "emit_intent_only");
+    assert.equal(review.controls.deny.behavior, "emit_intent_only");
+    assert.equal(review.controls.revoke.behavior, "emit_intent_only");
+    assert.equal(review.controls.pause.behavior, "emit_intent_only");
+    assert.equal(review.controls.approve.wouldExecuteAction, false);
+    assert.equal(review.controls.deny.wouldExecuteAction, false);
+    assert.equal(review.controls.revoke.wouldExecuteAction, false);
+    assert.equal(review.controls.pause.wouldExecuteAction, false);
+  }
+});
+
+test("mock high-risk confirmation review previews a receipt without execution", () => {
+  const highRiskReview = mockUiState.confirmationReviews.find(
+    (review) => review.action.risk === "high",
+  );
+
+  assert.ok(highRiskReview);
+  assert.equal(highRiskReview.policyOutcome, "requires_confirmation");
+  assert.equal(highRiskReview.confirmationRequired, true);
+  assert.equal(highRiskReview.controls.approve.enabled, true);
+  assert.equal(highRiskReview.controls.deny.enabled, true);
+  assert.equal(highRiskReview.controls.revoke.enabled, true);
+  assert.equal(highRiskReview.action.dataBoundary, "external");
+  assert.ok(highRiskReview.action.impacts.includes("external_communication"));
+  assert.ok(highRiskReview.receiptPreview);
+  assert.equal(highRiskReview.receiptPreview.previewOnly, true);
+  assert.equal(highRiskReview.receiptPreview.approvalDoesNotExecute, true);
+  assert.equal(highRiskReview.receiptPreview.wouldExecute, false);
+  assert.deepEqual(highRiskReview.receiptPreview.performedEffects, []);
+  assert.equal(
+    highRiskReview.receiptPreview.executionRequiresSeparatePolicyEvaluation,
+    true,
+  );
+});
+
 test("policy outcomes map to audit presentation outcomes", () => {
   assert.equal(policyOutcomeToAuditOutcome("allowed"), "allowed");
   assert.equal(policyOutcomeToAuditOutcome("requires_confirmation"), "asked");
   assert.equal(policyOutcomeToAuditOutcome("blocked"), "denied");
+});
+
+test("policy outcomes map to confirmation UI states", () => {
+  assert.equal(policyOutcomeToUiState("allowed"), "allowed_without_confirmation");
+  assert.equal(policyOutcomeToUiState("requires_confirmation"), "requires_confirmation");
+  assert.equal(policyOutcomeToUiState("blocked"), "blocked_by_policy");
 });
 
 test("mock audit timeline explains every synthetic flow step", () => {
@@ -94,6 +161,7 @@ test("synthetic dev UI renderer keeps safety boundaries visible", () => {
     "Context snapshot",
     "Intervention suggestion",
     "Policy decision",
+    "Confirmation review",
     "Dry-run action",
     "Audit timeline",
   ]) {
@@ -105,6 +173,11 @@ test("synthetic dev UI renderer keeps safety boundaries visible", () => {
     "no real sensing",
     "no real action execution",
     "approval does not execute",
+    "Deny intent only",
+    "Revoke intent only",
+    "Pause intent only",
+    "Receipt preview",
+    "requires confirmation",
   ]) {
     assert.match(html, new RegExp(requiredText, "i"));
   }

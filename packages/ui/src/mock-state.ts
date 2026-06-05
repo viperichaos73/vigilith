@@ -1,4 +1,7 @@
+import { policyOutcomeToUiState } from "./view-models.ts";
 import type {
+  ConfirmationReviewControlsModel,
+  ConfirmationReviewModel,
   PolicyAuditOutcome,
   PolicyOutcome,
   UiStateModel,
@@ -11,6 +14,167 @@ const mockSuggestionId = "suggestion-preview-focus-plan";
 const mockPolicyDecisionId = "policy-review-local-preview";
 const mockPolicyOutcome: PolicyOutcome = "requires_confirmation";
 const mockPolicyAuditOutcome: PolicyAuditOutcome = "asked";
+
+function confirmationControls(
+  approvalEnabled: boolean,
+  revokeEnabled: boolean,
+): ConfirmationReviewControlsModel {
+  return {
+    approve: {
+      label: "Approve",
+      intentType: "approve_confirmation_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: approvalEnabled,
+      wouldExecuteAction: false,
+    },
+    deny: {
+      label: "Deny",
+      intentType: "deny_confirmation_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: true,
+      wouldExecuteAction: false,
+    },
+    revoke: {
+      label: "Revoke",
+      intentType: "revoke_confirmation_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: revokeEnabled,
+      wouldExecuteAction: false,
+    },
+    pause: {
+      label: "Pause",
+      intentType: "pause_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: true,
+      wouldExecuteAction: false,
+    },
+  };
+}
+
+const mockConfirmationReviews: readonly ConfirmationReviewModel[] = [
+  {
+    id: "confirmation-review-local-preview-allowed",
+    title: "Allowed local preview state",
+    summary:
+      "Policy allows this low-risk local preview, but the UI still exposes review state without execution authority.",
+    policyDecisionId: "policy-local-preview-allowed",
+    policyOutcome: "allowed",
+    policyOutcomeUiState: policyOutcomeToUiState("allowed"),
+    confirmationRequired: false,
+    requestedAt: mockTimestamp,
+    action: {
+      actionId: "action-local-preview-allowed",
+      actionKind: "create_local_draft",
+      summary: "Show a redacted local synthetic preview.",
+      scope: "local_draft:create",
+      purpose: "Demonstrate the allowed UI outcome.",
+      requestedAt: mockTimestamp,
+      risk: "low",
+      sensitivity: "public",
+      dataBoundary: "local_ephemeral",
+      impacts: [],
+      dataDestinations: ["local-memory-only"],
+      retentionSummary: "Discarded when the development process exits.",
+      usedGrantIds: [mockGrantId],
+    },
+    denialPathVisible: true,
+    approvalDoesNotExecute: true,
+    revokeControlVisible: true,
+    pauseControlVisible: true,
+    controls: confirmationControls(false, false),
+  },
+  {
+    id: "confirmation-review-high-risk-external",
+    title: "High-risk external action requires confirmation",
+    summary:
+      "This synthetic external-communication action is high risk, so policy requires explicit confirmation before any future execution could be considered.",
+    policyDecisionId: mockPolicyDecisionId,
+    policyOutcome: "requires_confirmation",
+    policyOutcomeUiState: policyOutcomeToUiState("requires_confirmation"),
+    confirmationRequired: true,
+    requestedAt: mockTimestamp,
+    expiresAt: "2026-06-04T00:05:00.000Z",
+    action: {
+      actionId: "action-send-synthetic-summary",
+      actionKind: "send_over_network",
+      summary: "Send a redacted synthetic summary to an external endpoint.",
+      scope: "network:send",
+      purpose: "Demonstrate high-risk confirmation UI state.",
+      requestedAt: mockTimestamp,
+      risk: "high",
+      sensitivity: "personal",
+      dataBoundary: "external",
+      impacts: ["external_communication", "privacy_sensitive"],
+      dataDestinations: ["external-endpoint-preview"],
+      retentionSummary: "No payload is retained by the synthetic UI fixture.",
+      usedGrantIds: [mockGrantId],
+    },
+    denialPathVisible: true,
+    approvalDoesNotExecute: true,
+    revokeControlVisible: true,
+    pauseControlVisible: true,
+    controls: confirmationControls(true, true),
+    receiptPreview: {
+      id: "receipt-preview-send-synthetic-summary",
+      confirmationRequestId:
+        "action-send-synthetic-summary:confirmation:2026-06-04T00:00:00.000Z",
+      actionId: "action-send-synthetic-summary",
+      actionKind: "send_over_network",
+      policyDecisionId: mockPolicyDecisionId,
+      confirmationRequestedAt: mockTimestamp,
+      previewedAt: mockTimestamp,
+      wouldRecordConfirmedAt: mockTimestamp,
+      expiresAt: "2026-06-04T00:05:00.000Z",
+      scope: "network:send",
+      purpose: "Demonstrate high-risk confirmation UI state.",
+      risk: "high",
+      sensitivity: "personal",
+      dataBoundary: "external",
+      impacts: ["external_communication", "privacy_sensitive"],
+      revocable: true,
+      previewOnly: true,
+      approvalDoesNotExecute: true,
+      wouldExecute: false,
+      performedEffects: [],
+      executionRequiresSeparatePolicyEvaluation: true,
+    },
+  },
+  {
+    id: "confirmation-review-credential-blocked",
+    title: "Blocked credential action state",
+    summary:
+      "Credential access is blocked by policy; approval is unavailable and no receipt preview can authorize it.",
+    policyDecisionId: "policy-credential-access-blocked",
+    policyOutcome: "blocked",
+    policyOutcomeUiState: policyOutcomeToUiState("blocked"),
+    confirmationRequired: false,
+    requestedAt: mockTimestamp,
+    action: {
+      actionId: "action-read-token-blocked",
+      actionKind: "read_api_token",
+      summary: "Read an API token.",
+      scope: "api_token:read",
+      purpose: "Demonstrate blocked confirmation UI state.",
+      requestedAt: mockTimestamp,
+      risk: "critical",
+      sensitivity: "highly_sensitive",
+      dataBoundary: "local_ephemeral",
+      impacts: ["privacy_sensitive"],
+      dataDestinations: [],
+      retentionSummary: "No credential data is collected.",
+      usedGrantIds: [],
+    },
+    denialPathVisible: true,
+    approvalDoesNotExecute: true,
+    revokeControlVisible: true,
+    pauseControlVisible: true,
+    controls: confirmationControls(false, false),
+  },
+];
 
 export const mockUiState: UiStateModel = {
   safetyBoundary: {
@@ -102,6 +266,7 @@ export const mockUiState: UiStateModel = {
     requiresConfirmation: true,
     blockers: ["No confirmation has been recorded."],
   },
+  confirmationReviews: mockConfirmationReviews,
   dryRunAction: {
     id: "dry-run-focus-plan-preview",
     suggestionId: mockSuggestionId,

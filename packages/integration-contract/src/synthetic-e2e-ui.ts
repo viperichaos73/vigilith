@@ -1,8 +1,14 @@
-import { policyOutcomeToAuditOutcome } from "@vigilith/ui";
+import { policyOutcomeToAuditOutcome, policyOutcomeToUiState } from "@vigilith/ui";
 import type { RouteActionResult } from "@vigilith/action-router";
 import type { ContextSnapshot } from "@vigilith/context-engine";
 import type {
   AmbientMode,
+  ConfirmationActionImpact,
+  ConfirmationDataBoundary,
+  ConfirmationReceiptPreviewModel,
+  ConfirmationReviewControlsModel,
+  ConfirmationReviewModel,
+  CoreSensitivityLevel,
   DryRunActionModel,
   InterventionSuggestionModel,
   UiStateModel,
@@ -15,6 +21,9 @@ export interface SyntheticE2eUiStateInput {
   readonly eventCandidateId: string;
   readonly eventSummary: string;
   readonly snapshot: ContextSnapshot;
+  readonly actionSensitivity: CoreSensitivityLevel;
+  readonly actionDataBoundary: ConfirmationDataBoundary;
+  readonly actionImpacts: readonly ConfirmationActionImpact[];
   readonly actionResult: RouteActionResult;
 }
 
@@ -34,6 +43,15 @@ export function createSyntheticE2eUiState(
   );
   const policyDecisionId = `policy-${input.actionResult.actionId}`;
   const suggestionId = `suggestion-${input.eventCandidateId}`;
+  const confirmationReview = createConfirmationReview({
+    occurredAt: input.occurredAt,
+    policyDecisionId,
+    usedGrantIds,
+    actionSensitivity: input.actionSensitivity,
+    actionDataBoundary: input.actionDataBoundary,
+    actionImpacts: input.actionImpacts,
+    actionResult: input.actionResult,
+  });
 
   return {
     safetyBoundary: {
@@ -128,6 +146,7 @@ export function createSyntheticE2eUiState(
           ? []
           : [...input.actionResult.policyDecision.constraints],
     },
+    confirmationReviews: [confirmationReview],
     dryRunAction: {
       id: input.actionResult.actionId,
       suggestionId,
@@ -280,6 +299,183 @@ export function createSyntheticE2eUiState(
       },
     ],
   };
+}
+
+interface ConfirmationReviewInput {
+  readonly occurredAt: string;
+  readonly policyDecisionId: string;
+  readonly usedGrantIds: readonly string[];
+  readonly actionSensitivity: CoreSensitivityLevel;
+  readonly actionDataBoundary: ConfirmationDataBoundary;
+  readonly actionImpacts: readonly ConfirmationActionImpact[];
+  readonly actionResult: RouteActionResult;
+}
+
+function createConfirmationReview(
+  input: ConfirmationReviewInput,
+): ConfirmationReviewModel {
+  const outcome = input.actionResult.policyDecision.outcome;
+  const confirmationRequest =
+    input.actionResult.policyDecision.confirmationRequest;
+  const controls = confirmationControls(
+    outcome === "requires_confirmation",
+    outcome === "requires_confirmation",
+  );
+  const receiptPreview: ConfirmationReceiptPreviewModel | undefined =
+    outcome === "requires_confirmation" && confirmationRequest !== undefined
+      ? {
+          id: `receipt-preview-${input.actionResult.actionId}`,
+          confirmationRequestId: confirmationRequest.id,
+          actionId: input.actionResult.actionId,
+          actionKind: input.actionResult.kind,
+          policyDecisionId: input.policyDecisionId,
+          confirmationRequestedAt: confirmationRequest.requestedAt,
+          previewedAt: input.occurredAt,
+          wouldRecordConfirmedAt: input.occurredAt,
+          expiresAt: confirmationRequest.expiresAt,
+          scope: input.actionResult.scope,
+          purpose: input.actionResult.purpose,
+          risk: input.actionResult.risk,
+          sensitivity: input.actionSensitivity,
+          dataBoundary: input.actionDataBoundary,
+          impacts: input.actionImpacts,
+          revocable: true,
+          previewOnly: true,
+          approvalDoesNotExecute: true,
+          wouldExecute: false,
+          performedEffects: [],
+          executionRequiresSeparatePolicyEvaluation: true,
+        }
+      : undefined;
+
+  return {
+    id: `confirmation-review-${input.actionResult.actionId}`,
+    title: titleForPolicyOutcome(outcome),
+    summary: summaryForPolicyOutcome(outcome),
+    policyDecisionId: input.policyDecisionId,
+    policyOutcome: outcome,
+    policyOutcomeUiState: policyOutcomeToUiState(outcome),
+    confirmationRequired: outcome === "requires_confirmation",
+    requestedAt: input.actionResult.policyDecision.evaluatedAt,
+    ...(confirmationRequest === undefined
+      ? {}
+      : { expiresAt: confirmationRequest.expiresAt }),
+    action: {
+      actionId: input.actionResult.actionId,
+      actionKind: input.actionResult.kind,
+      summary: input.actionResult.summary,
+      scope: input.actionResult.scope,
+      purpose: input.actionResult.purpose,
+      requestedAt: input.actionResult.createdAt,
+      risk: input.actionResult.risk,
+      sensitivity: input.actionSensitivity,
+      dataBoundary: input.actionDataBoundary,
+      impacts: input.actionImpacts,
+      dataDestinations: dataDestinationsForBoundary(input.actionDataBoundary),
+      retentionSummary: retentionForBoundary(input.actionDataBoundary),
+      usedGrantIds: input.usedGrantIds,
+    },
+    denialPathVisible: true,
+    approvalDoesNotExecute: true,
+    revokeControlVisible: true,
+    pauseControlVisible: true,
+    controls,
+    ...(receiptPreview === undefined ? {} : { receiptPreview }),
+  };
+}
+
+function confirmationControls(
+  approvalEnabled: boolean,
+  revokeEnabled: boolean,
+): ConfirmationReviewControlsModel {
+  return {
+    approve: {
+      label: "Approve",
+      intentType: "approve_confirmation_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: approvalEnabled,
+      wouldExecuteAction: false,
+    },
+    deny: {
+      label: "Deny",
+      intentType: "deny_confirmation_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: true,
+      wouldExecuteAction: false,
+    },
+    revoke: {
+      label: "Revoke",
+      intentType: "revoke_confirmation_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: revokeEnabled,
+      wouldExecuteAction: false,
+    },
+    pause: {
+      label: "Pause",
+      intentType: "pause_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: true,
+      wouldExecuteAction: false,
+    },
+  };
+}
+
+function dataDestinationsForBoundary(
+  boundary: ConfirmationDataBoundary,
+): readonly string[] {
+  if (boundary === "external") {
+    return ["external-endpoint-preview"];
+  }
+
+  if (boundary === "local_persistent") {
+    return ["local-persistent-preview"];
+  }
+
+  return ["local-ephemeral-only"];
+}
+
+function retentionForBoundary(boundary: ConfirmationDataBoundary): string {
+  if (boundary === "local_persistent") {
+    return "Would require separate retention policy review before persistence.";
+  }
+
+  if (boundary === "external") {
+    return "No external payload is sent by the UI confirmation preview.";
+  }
+
+  return "Held in process memory for the synthetic test only.";
+}
+
+function titleForPolicyOutcome(
+  outcome: RouteActionResult["policyDecision"]["outcome"],
+): string {
+  if (outcome === "blocked") {
+    return "Policy blocked the synthetic action";
+  }
+
+  if (outcome === "requires_confirmation") {
+    return "Review required for the synthetic action";
+  }
+
+  return "Policy allowed the synthetic dry-run preview";
+}
+
+function summaryForPolicyOutcome(
+  outcome: RouteActionResult["policyDecision"]["outcome"],
+): string {
+  if (outcome === "blocked") {
+    return "The UI can show denial, revocation, and pause controls, but approval is unavailable and no receipt can authorize execution.";
+  }
+
+  if (outcome === "requires_confirmation") {
+    return "The UI can preview a confirmation receipt, but approval only emits an intent and does not execute the action.";
+  }
+
+  return "The policy outcome is allowed, but this package still models presentation state only and executes nothing.";
 }
 
 function policyOutcomeToAmbientMode(

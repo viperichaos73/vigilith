@@ -3,25 +3,44 @@
 Permissions are capabilities granted by the user, not assumptions made by an
 agent. Every observation and action must be attributable to an active grant.
 
-## Grant Shape
+## Lifecycle Contract
 
-A permission grant should eventually identify:
+`@vigilith/permissions` defines the provider-neutral lifecycle records for
+permission decisions:
 
-- the capability being granted;
-- the resource or scope it covers;
-- which component may use it;
-- whether it is one-time, session-bound, or persistent;
-- its expiration and revocation state;
-- allowed data destinations and retention;
-- the purpose, maximum sensitivity, and data boundary;
-- the maximum action risk that can run without confirmation.
+- `PermissionRequest` with `state: "requested"`.
+- `PermissionGrant` with `state: "granted"`.
+- `PermissionDenied` with `state: "denied"`.
+- `PermissionRevoked` with `state: "revoked"`.
+- `PermissionExpired` with `state: "expired"`.
 
-An active grant matches only when its scope, purpose, sensitivity ceiling, and
-data boundary all cover the request. Expired, revoked, future-dated, or
-mismatched grants are rejected.
+Requests and grant records bind the resource or action `scope`, `purpose`,
+`maxSensitivity`, `dataBoundary`, `retention`, and lifecycle timestamps such
+as `requestedAt`, `grantedAt`, `expiresAt`, and `revokedAt`. These records are
+contracts for consent and policy evaluation only. They do not capture data,
+persist grants, issue prompts, or execute actions.
+
+The lifecycle helpers create request, grant, denial, revocation, and expiry
+records without side effects. Grant evaluation accepts unknown input and fails
+closed unless the grant is active for the exact request being evaluated.
+
+An active grant matches only when:
+
+- the grant is already active and not future-dated;
+- the grant is not expired;
+- the grant is not revoked;
+- the grant purpose matches the request purpose;
+- the grant scope matches the request scope;
+- the requested sensitivity is within the grant sensitivity ceiling;
+- the grant data boundary matches the request data boundary;
+- the requested retention is within the grant retention boundary.
+
+Expired, revoked, future-dated, malformed, purpose-mismatched,
+scope-mismatched, sensitivity-mismatched, data-boundary-mismatched, or
+retention-mismatched grants are rejected.
 
 `@vigilith/permissions` owns the provider-neutral vocabulary for action risk,
-action impact, data sensitivity, data boundary, and policy outcome.
+action impact, data sensitivity, data boundary, retention, and policy outcome.
 `@vigilith/policy-engine` uses the same vocabulary when evaluating grants,
 policy rules, confirmation requests, and confirmation receipts:
 
@@ -29,6 +48,7 @@ policy rules, confirmation requests, and confirmation receipts:
 - `DataSensitivity`: `public`, `personal`, `sensitive`,
   `highly_sensitive`.
 - `DataBoundary`: `local_ephemeral`, `local_persistent`, `external`.
+- `PermissionRetention`: `do_not_store`, `session`, `expires_at`.
 - `PolicyOutcome`: `blocked`, `requires_confirmation`, `allowed`.
 - `ActionImpact`: `financial`, `external_communication`, `destructive`,
   `privacy_sensitive`.
@@ -49,6 +69,13 @@ These names are the stable authorization outcomes. UI audit logs may present
 them as friendlier labels such as `denied`, `asked`, or `allowed`, and legacy
 policy-source adapters may map `deny`, `ask`, and `allow` into the canonical
 names, but those labels are presentation or adapter mapping only.
+
+The policy engine reuses the permission lifecycle grant evaluator for active
+grant matching. Action requests, policy rules, confirmation requests, and
+confirmation receipts must all carry explicit retention metadata. A policy
+rule may allow only requests at or below its retention boundary, and a
+confirmation receipt is valid only for the exact retention value that was
+confirmed.
 
 ## Default Risk Guidance
 
@@ -74,13 +101,25 @@ immediately before execution so stale authorization cannot be reused.
 Perception and context currently accept only synthetic/mock inputs. Observation
 and context sensitivity uses the same `highly_sensitive` spelling as
 policy-memory. Observations require a `permissionGrantId`, purpose, source,
-expiry, and sensitivity. Payload references are omitted by default and must not
-be used in the synthetic end-to-end flow.
+expiry, and sensitivity. Their package-local read-only grant views remain
+synthetic narrowing contracts; the permissions package owns the authoritative
+action permission lifecycle. Payload references are omitted by default and
+must not be used in the synthetic end-to-end flow.
 
 Context snapshots contain minimized summaries and metadata only. They do not
-retain raw screen, message, audio, credential, token, full-prompt, or payload
-content. Each snapshot records included and omitted context so a user-visible
-audit model can explain why data was used or left out.
+retain raw screen, message, audio, video, credential, token, full-prompt, or
+payload content. Each snapshot records included and omitted context so a
+user-visible audit model can explain why data was used or left out.
+
+## Memory Retention
+
+Writing memory changes the privacy boundary and must be evaluated by policy
+before a store is called. Retained memory must be minimized and classified as a
+derived summary, user preference, or redacted fact; raw screen, message, audio,
+video, credential, token, and full-prompt content cannot be saved. Every
+retained memory requires purpose, scope, retention, redaction metadata, a
+non-empty consent reference, and bounded source references for system-derived
+facts so revocation can trigger cleanup.
 
 ## Actions And Dry Runs
 
@@ -89,8 +128,8 @@ adapter before the action router records a result. The router never executes
 real actions; it only produces dry-run plans/results with `executed: false`.
 Mock-only adapter manifests declare `mock_only`, `dry_run_only`,
 `policyRequired`, and no bypass. Unknown, unclassified, stale, insufficiently
-scoped, high-risk, external, destructive, financial, credential, and
-privacy-sensitive proposals cannot auto-execute.
+scoped, retention-mismatched, high-risk, external, destructive, financial,
+credential, and privacy-sensitive proposals cannot auto-execute.
 
 ## Confirmation UI
 

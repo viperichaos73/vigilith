@@ -556,6 +556,30 @@
     <h3>Blockers</h3>
     <ul class="list"><li>None</li></ul></div>
   </section>
+        <section class="panel" aria-label="Confirmation review">
+    <div class="panel-header">
+      <h2>Confirmation review</h2>
+      <div class="badge-row"><span class="badge review">1 UI states</span></div>
+    </div>
+    <div class="panel-body"><p class="summary">Confirmation reviews are presentation contracts. Deny, approve, revoke, and pause controls emit intents only; approval does not execute an action.</p>
+    <section class="prompt" aria-label="Policy allowed the synthetic dry-run preview">
+    <div class="badge-row">
+      <span class="badge safe">allowed without confirmation</span>
+      <span class="badge safe">risk: low</span>
+      <span class="badge review">approval does not execute</span>
+    </div>
+    <h3>Policy allowed the synthetic dry-run preview</h3>
+    <p class="summary">The policy outcome is allowed, but this package still models presentation state only and executes nothing.</p>
+    <dl class="kv"><dt>Review id</dt><dd>confirmation-review-action-create_local_draft</dd><dt>Policy decision</dt><dd>policy-action-create_local_draft</dd><dt>Policy outcome</dt><dd>allowed</dd><dt>Confirmation required</dt><dd>false</dd><dt>Requested at</dt><dd>2026-06-04T12:00:00.000Z</dd><dt>Expires at</dt><dd>not applicable</dd><dt>Action</dt><dd>create_local_draft (action-create_local_draft)</dd><dt>Action summary</dt><dd>Dry run completed without executing the proposed action.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Purpose</dt><dd>synthetic-assist</dd><dt>Sensitivity</dt><dd>personal</dd><dt>Data boundary</dt><dd>local ephemeral</dd><dt>Impacts</dt><dd>none</dd><dt>Destinations</dt><dd>local-ephemeral-only</dd><dt>Retention</dt><dd>Held in process memory for the synthetic test only.</dd><dt>Used grants</dt><dd>grant-synthetic-observation, grant-local_draft:create</dd><dt>Denial path visible</dt><dd>true</dd><dt>Revoke visible</dt><dd>true</dd><dt>Pause visible</dt><dd>true</dd><dt>Approval does not execute</dt><dd>true</dd></dl>
+    <h3>Receipt preview</h3><p class="summary">No confirmation receipt preview is available for this policy outcome.</p>
+    <div class="controls" aria-label="Disabled confirmation intent controls">
+    <button class="control primary" type="button" disabled>Approve intent only (disabled; model enabled: false)</button>
+    <button class="control" type="button" disabled>Deny intent only (disabled; model enabled: true)</button>
+    <button class="control" type="button" disabled>Revoke intent only (disabled; model enabled: false)</button>
+    <button class="control" type="button" disabled>Pause intent only (disabled; model enabled: true)</button>
+  </div>
+  </section></div>
+  </section>
         <section class="panel" aria-label="Dry-run action">
     <div class="panel-header">
       <h2>Dry-run action</h2>

@@ -3,7 +3,10 @@ import {
   dataBoundaries,
   dataSensitivities,
   dataSensitivityRank,
+  isPermissionGrantActiveForRequest,
+  isWithinRetentionBoundary,
   mandatoryConfirmationImpacts,
+  permissionRetentions,
   policyOutcomes,
   riskLevels,
 } from "@vigilith/permissions";
@@ -11,6 +14,8 @@ import type {
   ActionImpact as PermissionActionImpact,
   DataBoundary as PermissionDataBoundary,
   DataSensitivity as PermissionDataSensitivity,
+  PermissionGrantRecord as SharedPermissionGrantRecord,
+  PermissionRetention as SharedPermissionRetention,
   PolicyOutcome as PermissionPolicyOutcome,
   RiskLevel,
 } from "@vigilith/permissions";
@@ -21,6 +26,8 @@ export type ConfirmationPolicy = PolicyOutcome;
 export type DataSensitivity = PermissionDataSensitivity;
 export type DataBoundary = PermissionDataBoundary;
 export type ActionImpact = PermissionActionImpact;
+export type PermissionRetention = SharedPermissionRetention;
+export type PermissionGrant = SharedPermissionGrantRecord;
 
 export interface ActionRequest {
   readonly id: string;
@@ -30,20 +37,10 @@ export interface ActionRequest {
   readonly requestedAt: string;
   readonly sensitivity: DataSensitivity;
   readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
   readonly impacts: readonly ActionImpact[];
   readonly permissionGrants: readonly PermissionGrant[];
   readonly confirmationReceipts?: readonly ConfirmationReceipt[];
-}
-
-export interface PermissionGrant {
-  readonly id: string;
-  readonly scope: string;
-  readonly purpose: string;
-  readonly maxSensitivity: DataSensitivity;
-  readonly dataBoundary: DataBoundary;
-  readonly grantedAt: string;
-  readonly expiresAt?: string;
-  readonly revokedAt?: string;
 }
 
 export interface ConfirmationRequest {
@@ -55,6 +52,7 @@ export interface ConfirmationRequest {
   readonly risk: ActionRisk;
   readonly sensitivity: DataSensitivity;
   readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
   readonly impacts: readonly ActionImpact[];
   readonly requestedAt: string;
   readonly expiresAt: string;
@@ -72,6 +70,7 @@ export interface ConfirmationReceipt {
   readonly risk: ActionRisk;
   readonly sensitivity: DataSensitivity;
   readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
   readonly impacts: readonly ActionImpact[];
   readonly confirmedAt: string;
   readonly expiresAt: string;
@@ -85,6 +84,7 @@ export interface ActionPolicyRule {
   readonly confirmation: ConfirmationPolicy;
   readonly maxSensitivity: DataSensitivity;
   readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
   readonly impacts?: readonly ActionImpact[];
 }
 
@@ -138,6 +138,10 @@ function isDataBoundary(value: unknown): value is DataBoundary {
   return dataBoundaries.includes(value as DataBoundary);
 }
 
+function isPermissionRetention(value: unknown): value is PermissionRetention {
+  return permissionRetentions.includes(value as PermissionRetention);
+}
+
 function isActionImpact(value: unknown): value is ActionImpact {
   return actionImpacts.includes(value as ActionImpact);
 }
@@ -171,39 +175,6 @@ function requiresMandatoryConfirmation(
     risk === "high" ||
     impacts.some((impact) => mandatoryConfirmationImpacts.includes(impact))
   );
-}
-
-function isActiveGrant(
-  grant: PermissionGrant,
-  request: ActionRequest,
-  evaluatedAt: number,
-): boolean {
-  if (
-    grant === null ||
-    typeof grant !== "object" ||
-    !isNonEmptyString(grant.id) ||
-    grant.scope !== request.scope ||
-    grant.purpose !== request.purpose ||
-    grant.dataBoundary !== request.dataBoundary ||
-    !isDataSensitivity(grant.maxSensitivity) ||
-    dataSensitivityRank[request.sensitivity] >
-      dataSensitivityRank[grant.maxSensitivity] ||
-    grant.revokedAt !== undefined
-  ) {
-    return false;
-  }
-
-  const grantedAt = parseTimestamp(grant.grantedAt);
-  if (grantedAt === undefined || grantedAt > evaluatedAt) {
-    return false;
-  }
-
-  if (grant.expiresAt === undefined) {
-    return true;
-  }
-
-  const expiresAt = parseTimestamp(grant.expiresAt);
-  return expiresAt !== undefined && expiresAt > evaluatedAt;
 }
 
 function confirmationRequestId(actionId: string, requestedAt: string): string {
@@ -240,6 +211,7 @@ function isValidConfirmationReceipt(
     receipt.risk === risk &&
     receipt.sensitivity === request.sensitivity &&
     receipt.dataBoundary === request.dataBoundary &&
+    receipt.retention === request.retention &&
     hasOnlyKnownImpacts(receipt.impacts) &&
     hasSameImpacts(receipt.impacts, impacts) &&
     receipt.revocable &&
@@ -317,6 +289,7 @@ export class DefaultPolicyEngine implements PolicyEngine {
       requestedAt > evaluatedAtMilliseconds ||
       !isDataSensitivity(request.sensitivity) ||
       !isDataBoundary(request.dataBoundary) ||
+      !isPermissionRetention(request.retention) ||
       !hasOnlyKnownImpacts(request.impacts) ||
       !Array.isArray(request.permissionGrants) ||
       (request.confirmationReceipts !== undefined &&
@@ -345,6 +318,7 @@ export class DefaultPolicyEngine implements PolicyEngine {
       !isConfirmationPolicy(rule.confirmation) ||
       !isDataSensitivity(rule.maxSensitivity) ||
       !isDataBoundary(rule.dataBoundary) ||
+      !isPermissionRetention(rule.retention) ||
       !hasOnlyKnownImpacts(ruleImpacts)
     ) {
       return this.decision(
@@ -367,7 +341,8 @@ export class DefaultPolicyEngine implements PolicyEngine {
     if (
       request.dataBoundary !== rule.dataBoundary ||
       dataSensitivityRank[request.sensitivity] >
-        dataSensitivityRank[rule.maxSensitivity]
+        dataSensitivityRank[rule.maxSensitivity] ||
+      !isWithinRetentionBoundary(request.retention, rule.retention)
     ) {
       return this.decision(
         "blocked",
@@ -378,7 +353,20 @@ export class DefaultPolicyEngine implements PolicyEngine {
     }
 
     const hasActiveGrant = request.permissionGrants.some((grant) =>
-      isActiveGrant(grant, request, evaluatedAtMilliseconds),
+      isPermissionGrantActiveForRequest(
+        grant,
+        {
+          state: "requested",
+          id: request.id,
+          scope: request.scope,
+          purpose: request.purpose,
+          requestedAt: request.requestedAt,
+          maxSensitivity: request.sensitivity,
+          dataBoundary: request.dataBoundary,
+          retention: request.retention,
+        },
+        evaluatedAt,
+      ),
     );
 
     if (!hasActiveGrant) {
@@ -433,7 +421,7 @@ export class DefaultPolicyEngine implements PolicyEngine {
           evaluatedAt,
           rule.risk,
           [
-            "scope_purpose_and_data_boundary_limited",
+            "scope_purpose_data_boundary_and_retention_limited",
             "evaluate_again_immediately_before_execution",
           ],
         ),
@@ -447,7 +435,7 @@ export class DefaultPolicyEngine implements PolicyEngine {
       evaluatedAt,
       rule.risk,
       [
-        "scope_purpose_and_data_boundary_limited",
+        "scope_purpose_data_boundary_and_retention_limited",
         "evaluate_again_immediately_before_execution",
       ],
     );
@@ -476,6 +464,7 @@ export class DefaultPolicyEngine implements PolicyEngine {
         risk,
         sensitivity: request.sensitivity,
         dataBoundary: request.dataBoundary,
+        retention: request.retention,
         impacts,
         requestedAt: evaluatedAt,
         expiresAt: new Date(

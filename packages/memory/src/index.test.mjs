@@ -7,6 +7,15 @@ import {
 } from "./index.ts";
 
 const now = "2026-06-04T08:00:00.000Z";
+const rawContentClassifications = [
+  "raw_screen",
+  "raw_message",
+  "raw_audio",
+  "raw_video",
+  "credential",
+  "token",
+  "full_prompt",
+];
 
 function entry(overrides = {}) {
   return {
@@ -38,6 +47,13 @@ async function recallAll(store, scope = "user_preferences") {
     purpose: "personalization",
     limit: 10,
   });
+}
+
+async function assertPolicyError(promise, code) {
+  await assert.rejects(
+    promise,
+    (error) => error instanceof MemoryPolicyError && error.code === code,
+  );
 }
 
 test("recalls only matching scope and purpose with a bounded limit", async () => {
@@ -75,77 +91,142 @@ test("does not retain entries marked do_not_store", async () => {
   assert.deepEqual(await recallAll(store), []);
 });
 
-test("rejects raw screen, message, audio, credential, token, and full prompt", async () => {
+test("rejects raw screen, message, audio, video, credential, token, and full prompt", async () => {
   const store = new InMemoryMemoryStore(() => now);
 
-  for (const contentClassification of [
-    "raw_screen",
-    "raw_message",
-    "raw_audio",
-    "credential",
-    "token",
-    "full_prompt",
-  ]) {
-    await assert.rejects(
-      store.remember(entry({ id: contentClassification, contentClassification })),
-      (error) =>
-        error instanceof MemoryPolicyError &&
-        error.code === "raw_sensitive_content_not_allowed",
+  for (const contentClassification of rawContentClassifications) {
+    await assertPolicyError(
+      store.remember(
+        entry({
+          id: contentClassification,
+          contentClassification,
+          content: { rawValue: `${contentClassification}-payload` },
+        }),
+      ),
+      "raw_sensitive_content_not_allowed",
     );
   }
+
+  assert.deepEqual(await recallAll(store), []);
 });
 
 test("rejects unknown or incomplete retention metadata", async () => {
   const store = new InMemoryMemoryStore(() => now);
 
-  await assert.rejects(
-    store.remember(null),
-    (error) =>
-      error instanceof MemoryPolicyError && error.code === "invalid_entry",
-  );
-  await assert.rejects(
+  await assertPolicyError(store.remember(null), "invalid_entry");
+  await assertPolicyError(
     store.remember(entry({ audit: undefined })),
-    (error) =>
-      error instanceof MemoryPolicyError && error.code === "invalid_entry",
+    "invalid_entry",
   );
-  await assert.rejects(
+  await assertPolicyError(
     store.remember(entry({ retention: "unknown_retention" })),
-    (error) =>
-      error instanceof MemoryPolicyError && error.code === "invalid_entry",
+    "invalid_entry",
   );
-  await assert.rejects(
+  await assertPolicyError(
     store.remember(entry({ createdAt: "2026-06-04T08:00:00.001Z" })),
-    (error) =>
-      error instanceof MemoryPolicyError && error.code === "invalid_entry",
+    "invalid_entry",
   );
-  await assert.rejects(
+  await assertPolicyError(
     store.remember(
       entry({
         audit: {
           createdBy: "user",
           recordedAt: "2026-06-04T08:00:00.001Z",
+          consentReference: "grant-1",
         },
       }),
     ),
-    (error) =>
-      error instanceof MemoryPolicyError && error.code === "invalid_entry",
+    "invalid_entry",
   );
+  await assertPolicyError(
+    store.remember(
+      entry({
+        audit: {
+          createdBy: "user",
+          recordedAt: "2026-06-04T07:00:00.000Z",
+        },
+      }),
+    ),
+    "invalid_entry",
+  );
+  await assertPolicyError(
+    store.remember(
+      entry({
+        audit: {
+          createdBy: "user",
+          recordedAt: "2026-06-04T07:00:00.000Z",
+          consentReference: " ".repeat(2),
+        },
+      }),
+    ),
+    "invalid_entry",
+  );
+  await assertPolicyError(
+    store.remember(
+      entry({
+        audit: {
+          createdBy: "user",
+          recordedAt: "2026-06-04T07:00:00.000Z",
+          consentReference: "grant-1",
+          sourceReferences: ["source-1", "x".repeat(257)],
+        },
+      }),
+    ),
+    "invalid_entry",
+  );
+  await assertPolicyError(
+    store.remember(
+      entry({
+        audit: {
+          createdBy: "system_derived",
+          recordedAt: "2026-06-04T07:00:00.000Z",
+          consentReference: "grant-1",
+        },
+      }),
+    ),
+    "invalid_entry",
+  );
+});
+
+test("enforces retention policy shape before storing", async () => {
+  const store = new InMemoryMemoryStore(() => now);
+
+  await assertPolicyError(
+    store.remember(entry({ expiresAt: undefined })),
+    "invalid_entry",
+  );
+  await assertPolicyError(
+    store.remember(
+      entry({
+        retention: "session",
+      }),
+    ),
+    "invalid_entry",
+  );
+  await assertPolicyError(
+    store.remember(
+      entry({
+        expiresAt: "2026-06-04T07:00:00.000Z",
+      }),
+    ),
+    "invalid_entry",
+  );
+
+  assert.deepEqual(await recallAll(store), []);
 });
 
 test("requires redaction and audit metadata for sensitive derived facts", async () => {
   const store = new InMemoryMemoryStore(() => now);
-  await assert.rejects(
+  await assertPolicyError(
     store.remember(
       entry({
         sensitivity: "sensitive",
         contentClassification: "redacted_fact",
       }),
     ),
-    (error) =>
-      error instanceof MemoryPolicyError &&
-      error.code === "sensitive_data_not_redacted",
+    "sensitive_data_not_redacted",
   );
-  await assert.rejects(
+  await assertPolicyError(
     store.remember(
       entry({
         sensitivity: "sensitive",
@@ -154,6 +235,7 @@ test("requires redaction and audit metadata for sensitive derived facts", async 
           createdBy: "system_derived",
           recordedAt: "2026-06-04T07:30:00.000Z",
           consentReference: "grant-1",
+          sourceReferences: ["bounded-source-id"],
         },
         redaction: {
           status: "redacted",
@@ -162,9 +244,48 @@ test("requires redaction and audit metadata for sensitive derived facts", async 
         },
       }),
     ),
-    (error) =>
-      error instanceof MemoryPolicyError &&
-      error.code === "sensitive_data_not_redacted",
+    "sensitive_data_not_redacted",
+  );
+  await assertPolicyError(
+    store.remember(
+      entry({
+        id: "missing-source",
+        sensitivity: "sensitive",
+        contentClassification: "redacted_fact",
+        redaction: {
+          status: "redacted",
+          removedCategories: ["personal_identifier"],
+          redactedAt: "2026-06-04T07:00:00.000Z",
+        },
+        audit: {
+          createdBy: "system_derived",
+          recordedAt: "2026-06-04T07:00:00.000Z",
+          consentReference: "grant-1",
+        },
+      }),
+    ),
+    "invalid_entry",
+  );
+  await assertPolicyError(
+    store.remember(
+      entry({
+        id: "missing-category",
+        sensitivity: "sensitive",
+        contentClassification: "redacted_fact",
+        redaction: {
+          status: "redacted",
+          removedCategories: [],
+          redactedAt: "2026-06-04T07:00:00.000Z",
+        },
+        audit: {
+          createdBy: "system_derived",
+          recordedAt: "2026-06-04T07:00:00.000Z",
+          consentReference: "grant-1",
+          sourceReferences: ["bounded-source-id"],
+        },
+      }),
+    ),
+    "sensitive_data_not_redacted",
   );
 
   await store.remember(
@@ -187,6 +308,45 @@ test("requires redaction and audit metadata for sensitive derived facts", async 
   );
 
   assert.equal((await recallAll(store)).length, 1);
+});
+
+test("rejects inconsistent redaction metadata for non-sensitive entries", async () => {
+  const store = new InMemoryMemoryStore(() => now);
+
+  await assertPolicyError(
+    store.remember(
+      entry({
+        redaction: {
+          status: "not_required",
+          removedCategories: ["token"],
+        },
+      }),
+    ),
+    "invalid_entry",
+  );
+  await assertPolicyError(
+    store.remember(
+      entry({
+        redaction: {
+          status: "redacted",
+          removedCategories: ["token"],
+        },
+      }),
+    ),
+    "invalid_entry",
+  );
+  await assertPolicyError(
+    store.remember(
+      entry({
+        redaction: {
+          status: "redacted",
+          removedCategories: ["unknown-category"],
+          redactedAt: "2026-06-04T07:00:00.000Z",
+        },
+      }),
+    ),
+    "invalid_entry",
+  );
 });
 
 test("purges expired entries and supports revocation cleanup", async () => {
@@ -254,27 +414,102 @@ test("invalid recall queries return no data", async () => {
 
 test("isolates retained content and metadata from caller mutations", async () => {
   const store = new InMemoryMemoryStore(() => now);
-  const content = { theme: "dark" };
+  const content = { preference: { notificationMode: "quiet" } };
+  const removedCategories = ["personal_identifier"];
   const sourceReferences = ["bounded-source-id"];
+  const savedEntry = entry({
+    sensitivity: "sensitive",
+    contentClassification: "redacted_fact",
+    redaction: {
+      status: "redacted",
+      removedCategories,
+      redactedAt: "2026-06-04T07:00:00.000Z",
+    },
+    content,
+    audit: {
+      createdBy: "system_derived",
+      recordedAt: "2026-06-04T07:00:00.000Z",
+      consentReference: "grant-1",
+      sourceReferences,
+    },
+  });
+
+  await store.remember(savedEntry);
+
+  savedEntry.purpose = "mutated-purpose";
+  content.preference.notificationMode = "loud";
+  removedCategories[0] = "token";
+  sourceReferences[0] = "mutated-source";
+
+  const recalled = await recallAll(store);
+  recalled[0].content.preference.notificationMode = "mutated-after-recall";
+  recalled[0].redaction.removedCategories[0] = "audio_content";
+  recalled[0].audit.sourceReferences[0] = "mutated-after-recall";
+
+  const recalledAgain = await recallAll(store);
+  assert.equal(recalledAgain[0].purpose, "personalization");
+  assert.deepEqual(recalledAgain[0].content, {
+    preference: { notificationMode: "quiet" },
+  });
+  assert.deepEqual(recalledAgain[0].redaction.removedCategories, [
+    "personal_identifier",
+  ]);
+  assert.deepEqual(recalledAgain[0].audit.sourceReferences, [
+    "bounded-source-id",
+  ]);
+});
+
+test("revocation cleanup removes only entries tied to the consent reference", async () => {
+  const store = new InMemoryMemoryStore(() => now);
+  const sourceReferences = ["bounded-source-id"];
+
   await store.remember(
     entry({
-      content,
+      id: "revoked-user-memory",
       audit: {
         createdBy: "user",
         recordedAt: "2026-06-04T07:00:00.000Z",
+        consentReference: "grant-to-revoke",
+      },
+    }),
+  );
+  await store.remember(
+    entry({
+      id: "revoked-system-derived-memory",
+      sensitivity: "sensitive",
+      contentClassification: "redacted_fact",
+      redaction: {
+        status: "redacted",
+        removedCategories: ["message_content"],
+        redactedAt: "2026-06-04T07:00:00.000Z",
+      },
+      audit: {
+        createdBy: "system_derived",
+        recordedAt: "2026-06-04T07:00:00.000Z",
+        consentReference: "grant-to-revoke",
         sourceReferences,
       },
     }),
   );
+  await store.remember(
+    entry({
+      id: "retained-memory",
+      audit: {
+        createdBy: "user",
+        recordedAt: "2026-06-04T07:00:00.000Z",
+        consentReference: "grant-to-keep",
+      },
+    }),
+  );
 
-  content.theme = "light";
-  sourceReferences[0] = "mutated-source";
-  const recalled = await recallAll(store);
-  recalled[0].content.theme = "mutated-after-recall";
+  await store.forgetConsentReference("grant-to-revoke");
+  assert.deepEqual((await recallAll(store)).map((memory) => memory.id), [
+    "retained-memory",
+  ]);
 
-  assert.deepEqual((await recallAll(store))[0].content, { theme: "dark" });
-  assert.deepEqual((await recallAll(store))[0].audit.sourceReferences, [
-    "bounded-source-id",
+  await store.forgetConsentReference(" ".repeat(2));
+  assert.deepEqual((await recallAll(store)).map((memory) => memory.id), [
+    "retained-memory",
   ]);
 });
 

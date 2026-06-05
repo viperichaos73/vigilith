@@ -21,6 +21,6 @@ export const localSyntheticDevUiSummary = localSyntheticDevUiState.then(
       ),
       wouldExecute: state.dryRunAction.wouldExecute,
       performedEffectCount: state.dryRunAction.performedEffects.length,
-      sectionCount: 7,
+      sectionCount: 8,
     }) as const,
 );

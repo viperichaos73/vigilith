@@ -24,6 +24,11 @@ The desktop app will host user-visible consent, status, confirmation, and
 audit interfaces. Memory is available to context and decision components only
 through explicit scopes and retention rules.
 
+The checklist for crossing from synthetic, mock-only, or dry-run contracts into
+real sensing, desktop runtime, external adapter I/O, action execution, or
+persistent encrypted memory is defined in
+[security-readiness.md](security-readiness.md).
+
 Audit UI may display policy outcomes with friendlier timeline labels such as
 `asked` or `denied`, but the policy boundary uses only
 `blocked`, `requires_confirmation`, and `allowed`. Presentation labels are not
@@ -99,5 +104,6 @@ sensitive context, model invocation, external I/O, production desktop
 integration, confirmation UI, or action execution.
 
 The next intended sequence is confirmation UI, then real capability adapters
-that plug into the already documented permission, policy, retention,
-revocation, and audit boundaries.
+that satisfy [security-readiness.md](security-readiness.md) and plug into the
+already documented permission, policy, retention, revocation, and audit
+boundaries.

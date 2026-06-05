@@ -42,10 +42,27 @@ export type AmbientMode =
 
 export type PolicyOutcome = "blocked" | "requires_confirmation" | "allowed";
 
+export type PolicyOutcomeUiState =
+  | "allowed_without_confirmation"
+  | "requires_confirmation"
+  | "blocked_by_policy";
+
 export type PolicyAuditOutcome = Extract<
   AuditOutcome,
   "allowed" | "asked" | "denied"
 >;
+
+export function policyOutcomeToUiState(
+  outcome: PolicyOutcome,
+): PolicyOutcomeUiState {
+  const mapping: Readonly<Record<PolicyOutcome, PolicyOutcomeUiState>> = {
+    allowed: "allowed_without_confirmation",
+    requires_confirmation: "requires_confirmation",
+    blocked: "blocked_by_policy",
+  };
+
+  return mapping[outcome];
+}
 
 export function policyOutcomeToAuditOutcome(
   outcome: PolicyOutcome,
@@ -141,6 +158,106 @@ export interface PolicyDecisionModel {
   readonly blockers: readonly string[];
 }
 
+export type ConfirmationDataBoundary =
+  | "local_ephemeral"
+  | "local_persistent"
+  | "external";
+
+export type ConfirmationActionImpact =
+  | "financial"
+  | "external_communication"
+  | "destructive"
+  | "privacy_sensitive";
+
+export type ConfirmationReviewIntentType =
+  | "approve_confirmation_requested"
+  | "deny_confirmation_requested"
+  | "revoke_confirmation_requested"
+  | "pause_requested";
+
+export interface ConfirmationReviewActionModel {
+  readonly actionId: string;
+  readonly actionKind: string;
+  readonly summary: string;
+  readonly scope: string;
+  readonly purpose: string;
+  readonly requestedAt: string;
+  readonly risk: CoreRiskLevel;
+  readonly sensitivity: CoreSensitivityLevel;
+  readonly dataBoundary: ConfirmationDataBoundary;
+  readonly impacts: readonly ConfirmationActionImpact[];
+  readonly dataDestinations: readonly string[];
+  readonly retentionSummary: string;
+  readonly usedGrantIds: readonly string[];
+}
+
+export interface ConfirmationReceiptPreviewModel {
+  readonly id: string;
+  readonly confirmationRequestId: string;
+  readonly actionId: string;
+  readonly actionKind: string;
+  readonly policyDecisionId: string;
+  readonly confirmationRequestedAt: string;
+  readonly previewedAt: string;
+  readonly wouldRecordConfirmedAt: string;
+  readonly expiresAt: string;
+  readonly scope: string;
+  readonly purpose: string;
+  readonly risk: CoreRiskLevel;
+  readonly sensitivity: CoreSensitivityLevel;
+  readonly dataBoundary: ConfirmationDataBoundary;
+  readonly impacts: readonly ConfirmationActionImpact[];
+  readonly revocable: true;
+  readonly previewOnly: true;
+  readonly approvalDoesNotExecute: true;
+  readonly wouldExecute: false;
+  readonly performedEffects: readonly [];
+  readonly executionRequiresSeparatePolicyEvaluation: true;
+}
+
+export interface ConfirmationReviewControlModel {
+  readonly label: string;
+  readonly intentType: ConfirmationReviewIntentType;
+  readonly behavior: "emit_intent_only";
+  readonly visible: true;
+  readonly enabled: boolean;
+  readonly wouldExecuteAction: false;
+}
+
+export interface ConfirmationReviewControlsModel {
+  readonly approve: ConfirmationReviewControlModel & {
+    readonly intentType: "approve_confirmation_requested";
+  };
+  readonly deny: ConfirmationReviewControlModel & {
+    readonly intentType: "deny_confirmation_requested";
+  };
+  readonly revoke: ConfirmationReviewControlModel & {
+    readonly intentType: "revoke_confirmation_requested";
+  };
+  readonly pause: ConfirmationReviewControlModel & {
+    readonly intentType: "pause_requested";
+  };
+}
+
+export interface ConfirmationReviewModel {
+  readonly id: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly policyDecisionId: string;
+  readonly policyOutcome: PolicyOutcome;
+  readonly policyOutcomeUiState: PolicyOutcomeUiState;
+  readonly confirmationRequired: boolean;
+  readonly requestedAt: string;
+  readonly expiresAt?: string;
+  readonly action: ConfirmationReviewActionModel;
+  readonly denialPathVisible: true;
+  readonly approvalDoesNotExecute: true;
+  readonly revokeControlVisible: true;
+  readonly pauseControlVisible: true;
+  readonly controls: ConfirmationReviewControlsModel;
+  readonly receiptPreview?: ConfirmationReceiptPreviewModel;
+}
+
 export interface DryRunActionModel {
   readonly id: string;
   readonly suggestionId: string;
@@ -220,6 +337,7 @@ export interface UiStateModel {
   readonly contextSnapshot: ContextSnapshotModel;
   readonly interventionSuggestion: InterventionSuggestionModel;
   readonly policyDecision: PolicyDecisionModel;
+  readonly confirmationReviews: readonly ConfirmationReviewModel[];
   readonly dryRunAction: DryRunActionModel;
   readonly auditTimeline: AuditTimelineModel;
   readonly consentStatuses: readonly ConsentStatus[];
@@ -229,6 +347,7 @@ export interface UiStateModel {
 export type UiIntent =
   | {
       readonly type: "pause_requested";
+      readonly wouldExecuteAction: false;
     }
   | {
       readonly type: "resume_requested";
@@ -239,6 +358,23 @@ export type UiIntent =
   | {
       readonly type: "revoke_permission_requested";
       readonly grantId: string;
+    }
+  | {
+      readonly type: "approve_confirmation_requested";
+      readonly reviewId: string;
+      readonly receiptPreviewId: string;
+      readonly wouldExecuteAction: false;
+    }
+  | {
+      readonly type: "deny_confirmation_requested";
+      readonly reviewId: string;
+      readonly wouldExecuteAction: false;
+    }
+  | {
+      readonly type: "revoke_confirmation_requested";
+      readonly reviewId: string;
+      readonly receiptPreviewId?: string;
+      readonly wouldExecuteAction: false;
     }
   | {
       readonly type: "review_audit_requested";

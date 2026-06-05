@@ -35,16 +35,19 @@ authorization decisions. Unknown policy-source outcomes fail closed as
 `blocked`.
 
 `PolicyEngineGate` adapts policy-memory's `PolicyEngine` directly. The caller
-must pass explicit evaluation context: sensitivity, data boundary, impacts,
-and permission grants. Missing context fails closed with `blocked`; the router
-does not infer grants, sensitivity, or boundary from an action proposal.
+must pass explicit evaluation context: sensitivity, data boundary, retention,
+impacts, and permission grants. Missing or partial context fails closed with
+`blocked`; the router does not infer grants, sensitivity, impacts, boundary, or
+retention from an
+action proposal.
 
 ## Policy-Memory Mapping
 
 `PolicyGateRequest` includes explicit mapping slots for a future
 policy-memory `ActionRequest`: `sensitivity`, `dataBoundary`, `impacts`,
-`permissionGrants`, and `confirmationReceipts`. These fields are a draft
-mapping scaffold, marked with
+`permissionGrants`, and `confirmationReceipts`. Direct `PolicyEngineGate`
+calls also require explicit `retention`. These fields are a draft mapping
+scaffold, marked with
 `policyMemoryMappingStatus: "draft_mapping_not_default_policy_engine_request"`.
 They remain for legacy or external policy-source adapters that are not the
 direct `PolicyEngineGate`.

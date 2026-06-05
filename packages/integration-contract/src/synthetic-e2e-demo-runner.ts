@@ -37,6 +37,7 @@ import type {
   DataBoundary,
   DataSensitivity,
   PermissionGrant,
+  PermissionRetention,
   PolicyRuleSet,
 } from "@vigilith/policy-engine";
 import type { UiStateModel } from "@vigilith/ui";
@@ -59,6 +60,7 @@ export const syntheticE2ePolicyRules = {
     confirmation: "allowed",
     maxSensitivity: "personal",
     dataBoundary: "local_ephemeral",
+    retention: "session",
     impacts: [],
   },
   persist_local_memory: {
@@ -67,6 +69,7 @@ export const syntheticE2ePolicyRules = {
     confirmation: "requires_confirmation",
     maxSensitivity: "personal",
     dataBoundary: "local_persistent",
+    retention: "expires_at",
     impacts: ["privacy_sensitive"],
   },
   send_over_network: {
@@ -75,6 +78,7 @@ export const syntheticE2ePolicyRules = {
     confirmation: "requires_confirmation",
     maxSensitivity: "sensitive",
     dataBoundary: "external",
+    retention: "session",
     impacts: ["external_communication", "privacy_sensitive"],
   },
   delete_file: {
@@ -83,6 +87,7 @@ export const syntheticE2ePolicyRules = {
     confirmation: "requires_confirmation",
     maxSensitivity: "personal",
     dataBoundary: "local_ephemeral",
+    retention: "session",
     impacts: ["destructive"],
   },
   make_payment: {
@@ -91,6 +96,7 @@ export const syntheticE2ePolicyRules = {
     confirmation: "blocked",
     maxSensitivity: "personal",
     dataBoundary: "external",
+    retention: "session",
     impacts: ["financial"],
   },
   read_api_token: {
@@ -99,6 +105,7 @@ export const syntheticE2ePolicyRules = {
     confirmation: "blocked",
     maxSensitivity: "highly_sensitive",
     dataBoundary: "local_ephemeral",
+    retention: "session",
     impacts: ["privacy_sensitive"],
   },
 } as const satisfies PolicyRuleSet;
@@ -110,6 +117,7 @@ interface SyntheticE2eActionFixture {
   readonly riskFactors: readonly ActionRiskFactor[];
   readonly sensitivity: DataSensitivity;
   readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
   readonly impacts: readonly ActionImpact[];
   readonly maxSensitivity: DataSensitivity;
 }
@@ -122,6 +130,7 @@ export const syntheticE2eActionFixtures = {
     riskFactors: [],
     sensitivity: "personal",
     dataBoundary: "local_ephemeral",
+    retention: "session",
     impacts: [],
     maxSensitivity: "personal",
   },
@@ -132,6 +141,7 @@ export const syntheticE2eActionFixtures = {
     riskFactors: ["privacy_sensitive"],
     sensitivity: "personal",
     dataBoundary: "local_persistent",
+    retention: "expires_at",
     impacts: ["privacy_sensitive"],
     maxSensitivity: "personal",
   },
@@ -142,6 +152,7 @@ export const syntheticE2eActionFixtures = {
     riskFactors: ["external_communication", "privacy_sensitive"],
     sensitivity: "sensitive",
     dataBoundary: "external",
+    retention: "session",
     impacts: ["external_communication", "privacy_sensitive"],
     maxSensitivity: "sensitive",
   },
@@ -152,6 +163,7 @@ export const syntheticE2eActionFixtures = {
     riskFactors: ["destructive"],
     sensitivity: "personal",
     dataBoundary: "local_ephemeral",
+    retention: "session",
     impacts: ["destructive"],
     maxSensitivity: "personal",
   },
@@ -162,6 +174,7 @@ export const syntheticE2eActionFixtures = {
     riskFactors: ["financial"],
     sensitivity: "personal",
     dataBoundary: "external",
+    retention: "session",
     impacts: ["financial"],
     maxSensitivity: "personal",
   },
@@ -172,6 +185,7 @@ export const syntheticE2eActionFixtures = {
     riskFactors: ["credential_access", "privacy_sensitive"],
     sensitivity: "highly_sensitive",
     dataBoundary: "local_ephemeral",
+    retention: "session",
     impacts: ["privacy_sensitive"],
     maxSensitivity: "highly_sensitive",
   },
@@ -182,6 +196,9 @@ export type SyntheticE2eDemoOutput = "ui_state" | "demo_result";
 
 export interface SyntheticE2eDemoInput {
   readonly actionKind?: SyntheticE2eActionKind;
+  readonly actionRiskFactors?: readonly ActionRiskFactor[];
+  readonly actionGrantExpiresAt?: string;
+  readonly actionGrantRevokedAt?: string;
   readonly occurredAt?: string;
   readonly windowStartsAt?: string;
   readonly windowEndsAt?: string;
@@ -213,6 +230,7 @@ export interface SyntheticE2eActionGrantInput {
   readonly purpose?: string;
   readonly maxSensitivity?: DataSensitivity;
   readonly dataBoundary?: DataBoundary;
+  readonly retention?: PermissionRetention;
   readonly grantedAt?: string;
   readonly expiresAt?: string;
   readonly revokedAt?: string;
@@ -236,12 +254,14 @@ export interface SyntheticE2eActionEvaluationInput {
   readonly purpose?: string;
   readonly grantedAt?: string;
   readonly expiresAt?: string;
+  readonly revokedAt?: string;
   readonly confirmationReceipts?: readonly ConfirmationReceipt[];
 }
 
 export interface SyntheticE2eActionEvaluation extends PolicyGateEvaluation {
   readonly sensitivity: DataSensitivity;
   readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
   readonly impacts: readonly ActionImpact[];
   readonly permissionGrants: readonly [PermissionGrant];
   readonly confirmationReceipts?: readonly ConfirmationReceipt[];
@@ -256,11 +276,13 @@ export function createSyntheticE2eActionGrant(
   input: SyntheticE2eActionGrantInput,
 ): PermissionGrant {
   return {
+    state: "granted",
     id: input.id ?? `grant-${input.scope}`,
     scope: input.scope,
     purpose: input.purpose ?? syntheticE2eDefaultPurpose,
     maxSensitivity: input.maxSensitivity ?? "personal",
     dataBoundary: input.dataBoundary ?? "local_ephemeral",
+    retention: input.retention ?? "session",
     grantedAt: input.grantedAt ?? syntheticE2eDefaultWindowStartsAt,
     ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt }),
     ...(input.revokedAt === undefined ? {} : { revokedAt: input.revokedAt }),
@@ -300,13 +322,16 @@ export function createSyntheticE2eActionEvaluation(
     ...(input.purpose === undefined ? {} : { purpose: input.purpose }),
     maxSensitivity: fixture.maxSensitivity,
     dataBoundary: fixture.dataBoundary,
+    retention: fixture.retention,
     ...(input.grantedAt === undefined ? {} : { grantedAt: input.grantedAt }),
     expiresAt: input.expiresAt ?? syntheticE2eDefaultWindowEndsAt,
+    ...(input.revokedAt === undefined ? {} : { revokedAt: input.revokedAt }),
   });
 
   return {
     sensitivity: fixture.sensitivity,
     dataBoundary: fixture.dataBoundary,
+    retention: fixture.retention,
     impacts: fixture.impacts,
     permissionGrants: [grant],
     ...(input.confirmationReceipts === undefined
@@ -436,12 +461,18 @@ export async function runSyntheticE2eDemoResult(
     kind: actionKind,
     purpose,
     createdAt: occurredAt,
+    ...(input.actionRiskFactors === undefined
+      ? {}
+      : { riskFactors: input.actionRiskFactors }),
   });
   const actionEvaluation = createSyntheticE2eActionEvaluation({
     kind: actionKind,
     purpose,
     grantedAt: windowStartsAt,
-    expiresAt: windowEndsAt,
+    expiresAt: input.actionGrantExpiresAt ?? windowEndsAt,
+    ...(input.actionGrantRevokedAt === undefined
+      ? {}
+      : { revokedAt: input.actionGrantRevokedAt }),
   });
   const actionResult = await createSyntheticE2eActionRouter({
     occurredAt,
@@ -454,6 +485,9 @@ export async function runSyntheticE2eDemoResult(
     eventCandidateId: eventCandidate.id,
     eventSummary: eventCandidate.summary,
     snapshot: fixtureFlow.snapshot,
+    actionSensitivity: actionEvaluation.sensitivity,
+    actionDataBoundary: actionEvaluation.dataBoundary,
+    actionImpacts: actionEvaluation.impacts,
     actionResult,
   });
 
@@ -493,4 +527,231 @@ function perceptionGrantToContextGrant(grant: ObservationGrant): ContextGrant {
     expiresAt: grant.expiresAt,
     ...(grant.revokedAt === undefined ? {} : { revokedAt: grant.revokedAt }),
   };
+}
+
+export type SyntheticE2eScenarioName =
+  | "allowed"
+  | "requires_confirmation"
+  | "blocked"
+  | "revoked"
+  | "expired"
+  | "unknown/unclassified";
+
+export type SyntheticE2eScenarioGrantState =
+  | "active"
+  | "revoked"
+  | "expired";
+
+export interface SyntheticE2eScenarioDefinition {
+  readonly scenario: SyntheticE2eScenarioName;
+  readonly description: string;
+  readonly actionKind: SyntheticE2eActionKind;
+  readonly actionRiskFactors?: readonly ActionRiskFactor[];
+  readonly actionGrantExpiresAt?: string;
+  readonly actionGrantRevokedAt?: string;
+}
+
+export interface SyntheticE2eScenarioSafetySummary {
+  readonly dataSource: UiStateModel["safetyBoundary"]["dataSource"];
+  readonly realSensingAvailable: false;
+  readonly realActionExecutionAvailable: false;
+  readonly persistsSensitiveData: false;
+  readonly transmitsSensitiveData: false;
+}
+
+export interface SyntheticE2eScenarioSummary {
+  readonly scenario: SyntheticE2eScenarioName;
+  readonly description: string;
+  readonly actionKind: SyntheticE2eActionKind;
+  readonly risk: ActionRisk;
+  readonly riskFactors: readonly ActionRiskFactor[];
+  readonly sensitivity: DataSensitivity;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+  readonly impacts: readonly ActionImpact[];
+  readonly actionGrantId: string;
+  readonly actionGrantState: SyntheticE2eScenarioGrantState;
+  readonly actionGrantScope: string;
+  readonly actionGrantPurpose: string;
+  readonly actionGrantRetention: PermissionRetention;
+  readonly actionGrantExpiresAt?: string;
+  readonly actionGrantRevokedAt?: string;
+  readonly policyOutcome: RouteActionResult["policyDecision"]["outcome"];
+  readonly policyReason: string;
+  readonly dryRunStatus: RouteActionResult["status"];
+  readonly executionMode: RouteActionResult["executionPlan"]["executionMode"];
+  readonly confirmationReview: {
+    readonly policyOutcome: UiStateModel["confirmationReviews"][number]["policyOutcome"];
+    readonly confirmationRequired: boolean;
+    readonly approvalDoesNotExecute: true;
+    readonly approveIntentOnly: true;
+    readonly denyIntentOnly: true;
+    readonly revokeIntentOnly: true;
+    readonly pauseIntentOnly: true;
+  };
+  readonly receiptPreview?: {
+    readonly previewOnly: true;
+    readonly approvalDoesNotExecute: true;
+    readonly wouldExecute: false;
+    readonly performedEffectCount: 0;
+    readonly executionRequiresSeparatePolicyEvaluation: true;
+  };
+  readonly executed: false;
+  readonly planExecuted: false;
+  readonly auditCount: number;
+  readonly performedEffectCount: number;
+  readonly rawSensitiveContentIncluded: false;
+  readonly safetyBoundary: SyntheticE2eScenarioSafetySummary;
+}
+
+export const syntheticE2eScenarioMatrix = [
+  {
+    scenario: "allowed",
+    description: "Active grant and low-risk local draft preview.",
+    actionKind: "create_local_draft",
+  },
+  {
+    scenario: "requires_confirmation",
+    description: "Privacy-sensitive local persistence needs fresh consent.",
+    actionKind: "persist_local_memory",
+  },
+  {
+    scenario: "blocked",
+    description: "Critical financial action is blocked by policy.",
+    actionKind: "make_payment",
+  },
+  {
+    scenario: "revoked",
+    description: "Previously valid local draft grant has been revoked.",
+    actionKind: "create_local_draft",
+    actionGrantRevokedAt: "2026-06-04T11:59:00.000Z",
+  },
+  {
+    scenario: "expired",
+    description: "Previously valid local draft grant expired before evaluation.",
+    actionKind: "create_local_draft",
+    actionGrantExpiresAt: "2026-06-04T11:59:59.000Z",
+  },
+  {
+    scenario: "unknown/unclassified",
+    description: "Unknown and unclassified factors fail closed.",
+    actionKind: "create_local_draft",
+    actionRiskFactors: ["unknown", "unclassified"],
+  },
+] as const satisfies readonly SyntheticE2eScenarioDefinition[];
+
+export async function runSyntheticE2eScenarioSummary(
+  definition: SyntheticE2eScenarioDefinition,
+): Promise<SyntheticE2eScenarioSummary> {
+  const result = await runSyntheticE2eDemoResult({
+    actionKind: definition.actionKind,
+    ...(definition.actionRiskFactors === undefined
+      ? {}
+      : { actionRiskFactors: definition.actionRiskFactors }),
+    ...(definition.actionGrantExpiresAt === undefined
+      ? {}
+      : { actionGrantExpiresAt: definition.actionGrantExpiresAt }),
+    ...(definition.actionGrantRevokedAt === undefined
+      ? {}
+      : { actionGrantRevokedAt: definition.actionGrantRevokedAt }),
+  });
+  const actionGrant = result.actionEvaluation.permissionGrants[0];
+  const confirmationReview = result.uiState.confirmationReviews[0];
+  if (confirmationReview === undefined) {
+    throw new Error("Synthetic e2e scenario summary requires a review model.");
+  }
+  const receiptPreview = confirmationReview.receiptPreview;
+
+  return {
+    scenario: definition.scenario,
+    description: definition.description,
+    actionKind: definition.actionKind,
+    risk: result.actionProposal.risk,
+    riskFactors: [...result.actionProposal.riskFactors],
+    sensitivity: result.actionEvaluation.sensitivity,
+    dataBoundary: result.actionEvaluation.dataBoundary,
+    retention: result.actionEvaluation.retention,
+    impacts: [...result.actionEvaluation.impacts],
+    actionGrantId: actionGrant.id,
+    actionGrantState: summarizeGrantState(
+      actionGrant,
+      result.actionProposal.createdAt,
+    ),
+    actionGrantScope: actionGrant.scope,
+    actionGrantPurpose: actionGrant.purpose,
+    actionGrantRetention: actionGrant.retention,
+    ...(actionGrant.expiresAt === undefined
+      ? {}
+      : { actionGrantExpiresAt: actionGrant.expiresAt }),
+    ...(actionGrant.revokedAt === undefined
+      ? {}
+      : { actionGrantRevokedAt: actionGrant.revokedAt }),
+    policyOutcome: result.actionResult.policyDecision.outcome,
+    policyReason: result.actionResult.policyDecision.reason,
+    dryRunStatus: result.actionResult.status,
+    executionMode: result.actionResult.executionPlan.executionMode,
+    confirmationReview: {
+      policyOutcome: confirmationReview.policyOutcome,
+      confirmationRequired: confirmationReview.confirmationRequired,
+      approvalDoesNotExecute: confirmationReview.approvalDoesNotExecute,
+      approveIntentOnly: true,
+      denyIntentOnly: true,
+      revokeIntentOnly: true,
+      pauseIntentOnly: true,
+    },
+    ...(receiptPreview === undefined
+      ? {}
+      : {
+          receiptPreview: {
+            previewOnly: receiptPreview.previewOnly,
+            approvalDoesNotExecute: receiptPreview.approvalDoesNotExecute,
+            wouldExecute: receiptPreview.wouldExecute,
+            performedEffectCount: receiptPreview.performedEffects.length,
+            executionRequiresSeparatePolicyEvaluation:
+              receiptPreview.executionRequiresSeparatePolicyEvaluation,
+          },
+        }),
+    executed: result.actionResult.executed,
+    planExecuted: result.actionResult.executionPlan.executed,
+    auditCount: result.uiState.auditTimeline.items.length,
+    performedEffectCount: result.uiState.dryRunAction.performedEffects.length,
+    rawSensitiveContentIncluded:
+      result.uiState.contextSnapshot.rawSensitiveContentIncluded,
+    safetyBoundary: {
+      dataSource: result.safetyBoundary.dataSource,
+      realSensingAvailable: result.safetyBoundary.realSensingAvailable,
+      realActionExecutionAvailable:
+        result.safetyBoundary.realActionExecutionAvailable,
+      persistsSensitiveData: result.safetyBoundary.persistsSensitiveData,
+      transmitsSensitiveData: result.safetyBoundary.transmitsSensitiveData,
+    },
+  };
+}
+
+export async function runSyntheticE2eScenarioMatrix(): Promise<
+  readonly SyntheticE2eScenarioSummary[]
+> {
+  return Promise.all(
+    syntheticE2eScenarioMatrix.map((definition) =>
+      runSyntheticE2eScenarioSummary(definition),
+    ),
+  );
+}
+
+function summarizeGrantState(
+  grant: PermissionGrant,
+  evaluatedAt: string,
+): SyntheticE2eScenarioGrantState {
+  if (grant.revokedAt !== undefined) {
+    return "revoked";
+  }
+
+  if (
+    grant.expiresAt !== undefined &&
+    Date.parse(grant.expiresAt) <= Date.parse(evaluatedAt)
+  ) {
+    return "expired";
+  }
+
+  return "active";
 }

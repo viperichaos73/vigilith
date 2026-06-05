@@ -23,6 +23,16 @@ test("synthetic ambient flow links consent, context, event, policy, and dry run"
     flow.contextSnapshot.id,
   );
   assert.equal(flow.policyDecision.outcome, "requires_confirmation");
+  assert.equal(flow.confirmationReview.policyOutcome, "requires_confirmation");
+  assert.equal(flow.confirmationReview.action.risk, "high");
+  assert.equal(flow.confirmationReview.approvalDoesNotExecute, true);
+  assert.equal(flow.confirmationReview.controls.approve.wouldExecuteAction, false);
+  assert.equal(flow.confirmationReview.controls.deny.visible, true);
+  assert.equal(flow.confirmationReview.controls.revoke.visible, true);
+  assert.equal(flow.confirmationReview.controls.pause.visible, true);
+  assert.ok(flow.confirmationReview.receiptPreview);
+  assert.equal(flow.confirmationReview.receiptPreview.previewOnly, true);
+  assert.equal(flow.confirmationReview.receiptPreview.wouldExecute, false);
   assert.equal(flow.dryRunAction.status, "review_required");
   assert.equal(flow.dryRunAction.wouldExecute, false);
   assert.equal(flow.auditTimeline.items.length, 5);

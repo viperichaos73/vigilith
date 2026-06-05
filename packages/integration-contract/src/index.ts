@@ -5,6 +5,8 @@ export {
   createSyntheticE2eActionRouter,
   runSyntheticE2eDemo,
   runSyntheticE2eDemoResult,
+  runSyntheticE2eScenarioMatrix,
+  runSyntheticE2eScenarioSummary,
   syntheticE2eActionFixtures,
   syntheticE2eDefaultOccurredAt,
   syntheticE2eDefaultPurpose,
@@ -12,6 +14,7 @@ export {
   syntheticE2eDefaultWindowStartsAt,
   syntheticE2eInternalPayloadRef,
   syntheticE2ePolicyRules,
+  syntheticE2eScenarioMatrix,
 } from "./synthetic-e2e-demo-runner.ts";
 export type {
   SyntheticE2eActionEvaluation,
@@ -23,6 +26,11 @@ export type {
   SyntheticE2eDemoInput,
   SyntheticE2eDemoOutput,
   SyntheticE2eDemoResult,
+  SyntheticE2eScenarioDefinition,
+  SyntheticE2eScenarioGrantState,
+  SyntheticE2eScenarioName,
+  SyntheticE2eScenarioSafetySummary,
+  SyntheticE2eScenarioSummary,
 } from "./synthetic-e2e-demo-runner.ts";
 export { createSyntheticE2eUiState } from "./synthetic-e2e-ui.ts";
 export type { SyntheticE2eUiStateInput } from "./synthetic-e2e-ui.ts";

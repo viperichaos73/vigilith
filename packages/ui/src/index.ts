@@ -1,12 +1,23 @@
 export { mockUiState } from "./mock-state.ts";
 export { renderSyntheticDevUiHtml } from "./static-html.ts";
-export { policyOutcomeToAuditOutcome } from "./view-models.ts";
+export {
+  policyOutcomeToAuditOutcome,
+  policyOutcomeToUiState,
+} from "./view-models.ts";
 export type {
   AmbientMode,
   AmbientStatusModel,
   AuditLogItem,
   AuditOutcome,
   AuditTimelineModel,
+  ConfirmationActionImpact,
+  ConfirmationDataBoundary,
+  ConfirmationReceiptPreviewModel,
+  ConfirmationReviewActionModel,
+  ConfirmationReviewControlModel,
+  ConfirmationReviewControlsModel,
+  ConfirmationReviewIntentType,
+  ConfirmationReviewModel,
   ConsentState,
   ConsentStatus,
   CoreRiskLevel,
@@ -23,6 +34,7 @@ export type {
   PolicyDecisionModel,
   PolicyOutcome,
   SafetyBoundaryModel,
+  PolicyOutcomeUiState,
   UiIntent,
   UiIntentSink,
   UiRiskLevel,

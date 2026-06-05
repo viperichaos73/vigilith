@@ -1,5 +1,7 @@
 import type {
   AuditTimelineModel,
+  ConfirmationReviewControlsModel,
+  ConfirmationReviewModel,
   ContextSnapshotModel,
   DryRunActionModel,
   PermissionGrantUsageModel,
@@ -8,6 +10,7 @@ import type {
   PolicyDecisionModel,
   UiStateModel,
 } from "../../../packages/ui/src/index.js";
+import { policyOutcomeToUiState } from "../../../packages/ui/src/index.ts";
 
 export interface SyntheticEventCandidate {
   readonly id: string;
@@ -24,6 +27,7 @@ export interface SyntheticAmbientFlow {
   readonly contextSnapshot: ContextSnapshotModel;
   readonly eventCandidate: SyntheticEventCandidate;
   readonly policyDecision: PolicyDecisionModel;
+  readonly confirmationReview: ConfirmationReviewModel;
   readonly dryRunAction: DryRunActionModel;
   readonly auditTimeline: AuditTimelineModel;
   readonly uiState: UiStateModel;
@@ -40,6 +44,43 @@ const policyDecisionId = "policy-synthetic-review-required";
 const dryRunActionId = "dry-run-synthetic-focus-preview";
 const syntheticPolicyOutcome: PolicyOutcome = "requires_confirmation";
 const syntheticPolicyAuditOutcome: PolicyAuditOutcome = "asked";
+
+function confirmationControls(): ConfirmationReviewControlsModel {
+  return {
+    approve: {
+      label: "Approve",
+      intentType: "approve_confirmation_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: true,
+      wouldExecuteAction: false,
+    },
+    deny: {
+      label: "Deny",
+      intentType: "deny_confirmation_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: true,
+      wouldExecuteAction: false,
+    },
+    revoke: {
+      label: "Revoke",
+      intentType: "revoke_confirmation_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: true,
+      wouldExecuteAction: false,
+    },
+    pause: {
+      label: "Pause",
+      intentType: "pause_requested",
+      behavior: "emit_intent_only",
+      visible: true,
+      enabled: true,
+      wouldExecuteAction: false,
+    },
+  };
+}
 
 export function createSyntheticAmbientFlow(): SyntheticAmbientFlow {
   const permissionGrant: PermissionGrantUsageModel = {
@@ -109,6 +150,63 @@ export function createSyntheticAmbientFlow(): SyntheticAmbientFlow {
     executionPreventedReason:
       "The flow is dry-run-only and the policy decision requires review.",
     policyDecisionId,
+  };
+
+  const confirmationReview: ConfirmationReviewModel = {
+    id: "confirmation-review-synthetic-focus-preview",
+    title: "Review required for the synthetic focus preview",
+    summary:
+      "Approval only emits a confirmation intent for this placeholder and does not execute the dry-run action.",
+    policyDecisionId,
+    policyOutcome: syntheticPolicyOutcome,
+    policyOutcomeUiState: policyOutcomeToUiState(syntheticPolicyOutcome),
+    confirmationRequired: true,
+    requestedAt: at,
+    expiresAt: "2026-06-04T09:05:00.000Z",
+    action: {
+      actionId: dryRunActionId,
+      actionKind: "create_local_draft",
+      summary: dryRunAction.summary,
+      scope: "local_draft:create",
+      purpose: "Demonstrate desktop confirmation review state.",
+      requestedAt: at,
+      risk: "high",
+      sensitivity: "public",
+      dataBoundary: "local_ephemeral",
+      impacts: [],
+      dataDestinations: ["local-memory-only"],
+      retentionSummary: contextSnapshot.retentionSummary,
+      usedGrantIds: [grantId],
+    },
+    denialPathVisible: true,
+    approvalDoesNotExecute: true,
+    revokeControlVisible: true,
+    pauseControlVisible: true,
+    controls: confirmationControls(),
+    receiptPreview: {
+      id: "receipt-preview-synthetic-focus-preview",
+      confirmationRequestId:
+        "dry-run-synthetic-focus-preview:confirmation:2026-06-04T09:00:00.000Z",
+      actionId: dryRunActionId,
+      actionKind: "create_local_draft",
+      policyDecisionId,
+      confirmationRequestedAt: at,
+      previewedAt: at,
+      wouldRecordConfirmedAt: at,
+      expiresAt: "2026-06-04T09:05:00.000Z",
+      scope: "local_draft:create",
+      purpose: "Demonstrate desktop confirmation review state.",
+      risk: "high",
+      sensitivity: "public",
+      dataBoundary: "local_ephemeral",
+      impacts: [],
+      revocable: true,
+      previewOnly: true,
+      approvalDoesNotExecute: true,
+      wouldExecute: false,
+      performedEffects: [],
+      executionRequiresSeparatePolicyEvaluation: true,
+    },
   };
 
   const auditTimeline: AuditTimelineModel = {
@@ -228,6 +326,7 @@ export function createSyntheticAmbientFlow(): SyntheticAmbientFlow {
       state: "review_required",
     },
     policyDecision,
+    confirmationReviews: [confirmationReview],
     dryRunAction,
     auditTimeline,
     consentStatuses: [
@@ -297,6 +396,7 @@ export function createSyntheticAmbientFlow(): SyntheticAmbientFlow {
     contextSnapshot,
     eventCandidate,
     policyDecision,
+    confirmationReview,
     dryRunAction,
     auditTimeline,
     uiState,

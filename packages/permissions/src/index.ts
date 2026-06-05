@@ -19,6 +19,14 @@ export const dataBoundaries = [
 
 export type DataBoundary = (typeof dataBoundaries)[number];
 
+export const permissionRetentions = [
+  "do_not_store",
+  "session",
+  "expires_at",
+] as const;
+
+export type PermissionRetention = (typeof permissionRetentions)[number];
+
 export const policyOutcomes = [
   "blocked",
   "requires_confirmation",
@@ -101,6 +109,7 @@ export interface PermissionAction {
   readonly scope: PermissionScope;
   readonly sensitivity?: DataSensitivity;
   readonly dataBoundary?: DataBoundary;
+  readonly retention?: PermissionRetention;
 }
 
 export interface ActionPermissionPolicy {
@@ -109,6 +118,7 @@ export interface ActionPermissionPolicy {
   readonly confirmation: ConfirmationPolicy;
   readonly maxSensitivity: DataSensitivity;
   readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
   readonly impacts: readonly ActionImpact[];
   readonly dangerousReasons: readonly DangerousActionReason[];
 }
@@ -117,6 +127,135 @@ export interface PermissionPolicy {
   readonly actions: Readonly<
     Partial<Record<ActionKind, ActionPermissionPolicy>>
   >;
+}
+
+export const permissionLifecycleStates = [
+  "requested",
+  "granted",
+  "denied",
+  "revoked",
+  "expired",
+] as const;
+
+export type PermissionLifecycleState =
+  (typeof permissionLifecycleStates)[number];
+
+export interface PermissionRequest {
+  readonly state: "requested";
+  readonly id: string;
+  readonly scope: string;
+  readonly purpose: string;
+  readonly requestedAt: string;
+  readonly maxSensitivity: DataSensitivity;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+  readonly expiresAt?: string;
+}
+
+export interface PermissionGrant {
+  readonly state: "granted";
+  readonly id: string;
+  readonly scope: string;
+  readonly purpose: string;
+  readonly maxSensitivity: DataSensitivity;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+  readonly grantedAt: string;
+  readonly expiresAt?: string;
+  readonly revokedAt?: string;
+}
+
+export interface PermissionDenied {
+  readonly state: "denied";
+  readonly id: string;
+  readonly scope: string;
+  readonly purpose: string;
+  readonly requestedAt: string;
+  readonly maxSensitivity: DataSensitivity;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+  readonly expiresAt?: string;
+  readonly deniedAt: string;
+  readonly reason?: string;
+}
+
+export interface PermissionRevoked {
+  readonly state: "revoked";
+  readonly id: string;
+  readonly scope: string;
+  readonly purpose: string;
+  readonly maxSensitivity: DataSensitivity;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+  readonly grantedAt: string;
+  readonly expiresAt?: string;
+  readonly revokedAt: string;
+}
+
+export interface PermissionExpired {
+  readonly state: "expired";
+  readonly id: string;
+  readonly scope: string;
+  readonly purpose: string;
+  readonly maxSensitivity: DataSensitivity;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+  readonly grantedAt: string;
+  readonly expiresAt: string;
+  readonly revokedAt?: string;
+}
+
+export type PermissionGrantRecord =
+  | PermissionGrant
+  | PermissionRevoked
+  | PermissionExpired;
+
+export type PermissionLifecycleRecord =
+  | PermissionRequest
+  | PermissionDenied
+  | PermissionGrantRecord;
+
+export interface PermissionRequestInput {
+  readonly id: string;
+  readonly scope: string;
+  readonly purpose: string;
+  readonly requestedAt: string;
+  readonly maxSensitivity: DataSensitivity;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+  readonly expiresAt?: string;
+}
+
+export interface PermissionGrantInput {
+  readonly id: string;
+  readonly grantedAt: string;
+  readonly expiresAt?: string;
+}
+
+export type PermissionGrantStatus =
+  | "active"
+  | "expired"
+  | "revoked"
+  | "pending"
+  | "invalid";
+
+export type PermissionGrantEvaluationReason =
+  | "grant_active"
+  | "grant_expired"
+  | "grant_revoked"
+  | "grant_not_yet_active"
+  | "invalid_grant"
+  | "invalid_request"
+  | "purpose_mismatch"
+  | "scope_mismatch"
+  | "sensitivity_mismatch"
+  | "data_boundary_mismatch"
+  | "retention_mismatch";
+
+export interface PermissionGrantEvaluation {
+  readonly active: boolean;
+  readonly status: PermissionGrantStatus;
+  readonly reason: PermissionGrantEvaluationReason;
 }
 
 const actionRisks: Readonly<Record<ActionKind, RiskLevel>> = {
@@ -149,6 +288,14 @@ export const dataSensitivityRank: Readonly<Record<DataSensitivity, number>> = {
   highly_sensitive: 3,
 };
 
+export const permissionRetentionRank: Readonly<
+  Record<PermissionRetention, number>
+> = {
+  do_not_store: 0,
+  session: 1,
+  expires_at: 2,
+};
+
 export const mandatoryConfirmationImpacts: readonly ActionImpact[] =
   actionImpacts;
 
@@ -160,6 +307,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "allowed",
       maxSensitivity: "personal",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: [],
       dangerousReasons: [],
     },
@@ -169,6 +317,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "allowed",
       maxSensitivity: "personal",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: [],
       dangerousReasons: [],
     },
@@ -178,6 +327,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "allowed",
       maxSensitivity: "personal",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: [],
       dangerousReasons: [],
     },
@@ -187,6 +337,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "allowed",
       maxSensitivity: "personal",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: [],
       dangerousReasons: [],
     },
@@ -196,6 +347,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "requires_confirmation",
       maxSensitivity: "personal",
       dataBoundary: "local_persistent",
+      retention: "expires_at",
       impacts: ["privacy_sensitive"],
       dangerousReasons: [],
     },
@@ -205,6 +357,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "allowed",
       maxSensitivity: "personal",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: [],
       dangerousReasons: [],
     },
@@ -214,6 +367,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "requires_confirmation",
       maxSensitivity: "personal",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: ["destructive"],
       dangerousReasons: ["destructive_change"],
     },
@@ -223,6 +377,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "blocked",
       maxSensitivity: "personal",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: [],
       dangerousReasons: ["arbitrary_code_execution"],
     },
@@ -232,6 +387,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "requires_confirmation",
       maxSensitivity: "sensitive",
       dataBoundary: "external",
+      retention: "session",
       impacts: ["external_communication", "privacy_sensitive"],
       dangerousReasons: [
         "external_communication",
@@ -244,6 +400,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "blocked",
       maxSensitivity: "personal",
       dataBoundary: "external",
+      retention: "session",
       impacts: ["financial"],
       dangerousReasons: ["financial_transaction"],
     },
@@ -253,6 +410,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "blocked",
       maxSensitivity: "highly_sensitive",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: ["privacy_sensitive"],
       dangerousReasons: ["credential_access"],
     },
@@ -262,6 +420,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "blocked",
       maxSensitivity: "highly_sensitive",
       dataBoundary: "external",
+      retention: "session",
       impacts: ["privacy_sensitive"],
       dangerousReasons: ["credential_use"],
     },
@@ -271,6 +430,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "requires_confirmation",
       maxSensitivity: "sensitive",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: ["privacy_sensitive"],
       dangerousReasons: ["sensitive_sensor_access"],
     },
@@ -280,6 +440,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "requires_confirmation",
       maxSensitivity: "sensitive",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: ["privacy_sensitive"],
       dangerousReasons: ["sensitive_sensor_access"],
     },
@@ -289,6 +450,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "requires_confirmation",
       maxSensitivity: "sensitive",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: ["privacy_sensitive"],
       dangerousReasons: ["sensitive_sensor_access"],
     },
@@ -298,6 +460,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "blocked",
       maxSensitivity: "personal",
       dataBoundary: "local_ephemeral",
+      retention: "session",
       impacts: [],
       dangerousReasons: ["system_configuration_change"],
     },
@@ -307,6 +470,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "requires_confirmation",
       maxSensitivity: "personal",
       dataBoundary: "external",
+      retention: "session",
       impacts: ["external_communication"],
       dangerousReasons: ["external_communication", "acts_as_user"],
     },
@@ -316,6 +480,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "requires_confirmation",
       maxSensitivity: "personal",
       dataBoundary: "external",
+      retention: "session",
       impacts: ["external_communication"],
       dangerousReasons: ["external_communication", "acts_as_user"],
     },
@@ -325,6 +490,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "requires_confirmation",
       maxSensitivity: "personal",
       dataBoundary: "external",
+      retention: "session",
       impacts: [],
       dangerousReasons: ["supply_chain_change", "system_configuration_change"],
     },
@@ -334,6 +500,7 @@ export const defaultPermissionPolicy: PermissionPolicy = {
       confirmation: "blocked",
       maxSensitivity: "highly_sensitive",
       dataBoundary: "local_persistent",
+      retention: "expires_at",
       impacts: ["privacy_sensitive"],
       dangerousReasons: ["permission_change"],
     },
@@ -373,6 +540,13 @@ export function requiresConfirmation(
     return true;
   }
 
+  if (
+    action.retention !== undefined &&
+    !isWithinRetentionBoundary(action.retention, actionPolicy.retention)
+  ) {
+    return true;
+  }
+
   return (
     actionPolicy.confirmation !== "allowed" ||
     requiresMandatoryConfirmation(actionPolicy)
@@ -386,6 +560,227 @@ export function isWithinSensitivityCeiling(
   return dataSensitivityRank[sensitivity] <= dataSensitivityRank[maxSensitivity];
 }
 
+export function isWithinRetentionBoundary(
+  retention: PermissionRetention,
+  maxRetention: PermissionRetention,
+): boolean {
+  return permissionRetentionRank[retention] <= permissionRetentionRank[maxRetention];
+}
+
+export function createPermissionRequest(
+  input: PermissionRequestInput,
+): PermissionRequest {
+  const request: PermissionRequest = {
+    state: "requested",
+    id: input.id,
+    scope: input.scope,
+    purpose: input.purpose,
+    requestedAt: input.requestedAt,
+    maxSensitivity: input.maxSensitivity,
+    dataBoundary: input.dataBoundary,
+    retention: input.retention,
+  };
+
+  return input.expiresAt === undefined
+    ? request
+    : { ...request, expiresAt: input.expiresAt };
+}
+
+export function grantPermissionRequest(
+  request: PermissionRequest,
+  input: PermissionGrantInput,
+): PermissionGrant {
+  const grant: PermissionGrant = {
+    state: "granted",
+    id: input.id,
+    scope: request.scope,
+    purpose: request.purpose,
+    maxSensitivity: request.maxSensitivity,
+    dataBoundary: request.dataBoundary,
+    retention: request.retention,
+    grantedAt: input.grantedAt,
+  };
+  const expiresAt = input.expiresAt ?? request.expiresAt;
+
+  return expiresAt === undefined ? grant : { ...grant, expiresAt };
+}
+
+export function denyPermissionRequest(
+  request: PermissionRequest,
+  deniedAt: string,
+  reason?: string,
+): PermissionDenied {
+  const denied: PermissionDenied = { ...request, state: "denied", deniedAt };
+
+  return reason === undefined ? denied : { ...denied, reason };
+}
+
+export function revokePermissionGrant(
+  grant: PermissionGrant,
+  revokedAt: string,
+): PermissionRevoked {
+  return { ...grant, state: "revoked", revokedAt };
+}
+
+export function expirePermissionGrant(
+  grant: PermissionGrant,
+  expiresAt: string,
+): PermissionExpired {
+  return { ...grant, state: "expired", expiresAt };
+}
+
+export function getPermissionGrantStatus(
+  grant: unknown,
+  evaluatedAt: string,
+): PermissionGrantStatus {
+  const evaluatedAtMilliseconds = parseTimestamp(evaluatedAt);
+
+  if (evaluatedAtMilliseconds === undefined || !isValidPermissionGrant(grant)) {
+    return "invalid";
+  }
+
+  if (grant.revokedAt !== undefined) {
+    return "revoked";
+  }
+
+  if (grant.state === "revoked") {
+    return "revoked";
+  }
+
+  if (grant.state === "expired") {
+    return "expired";
+  }
+
+  const grantedAt = parseTimestamp(grant.grantedAt);
+  if (grantedAt === undefined || grantedAt > evaluatedAtMilliseconds) {
+    return "pending";
+  }
+
+  if (grant.expiresAt === undefined) {
+    return "active";
+  }
+
+  const expiresAt = parseTimestamp(grant.expiresAt);
+  if (expiresAt === undefined) {
+    return "invalid";
+  }
+
+  return expiresAt > evaluatedAtMilliseconds ? "active" : "expired";
+}
+
+export function evaluatePermissionGrantForRequest(
+  grant: unknown,
+  request: unknown,
+  evaluatedAt: string,
+): PermissionGrantEvaluation {
+  if (
+    parseTimestamp(evaluatedAt) === undefined ||
+    !isValidPermissionRequest(request)
+  ) {
+    return {
+      active: false,
+      status: "invalid",
+      reason: "invalid_request",
+    };
+  }
+
+  if (!isValidPermissionGrant(grant)) {
+    return {
+      active: false,
+      status: "invalid",
+      reason: "invalid_grant",
+    };
+  }
+
+  const status = getPermissionGrantStatus(grant, evaluatedAt);
+
+  if (status === "invalid") {
+    return {
+      active: false,
+      status,
+      reason: "invalid_grant",
+    };
+  }
+
+  if (status === "revoked") {
+    return {
+      active: false,
+      status,
+      reason: "grant_revoked",
+    };
+  }
+
+  if (status === "expired") {
+    return {
+      active: false,
+      status,
+      reason: "grant_expired",
+    };
+  }
+
+  if (status === "pending") {
+    return {
+      active: false,
+      status,
+      reason: "grant_not_yet_active",
+    };
+  }
+
+  if (grant.scope !== request.scope) {
+    return {
+      active: false,
+      status,
+      reason: "scope_mismatch",
+    };
+  }
+
+  if (grant.purpose !== request.purpose) {
+    return {
+      active: false,
+      status,
+      reason: "purpose_mismatch",
+    };
+  }
+
+  if (!isWithinSensitivityCeiling(request.maxSensitivity, grant.maxSensitivity)) {
+    return {
+      active: false,
+      status,
+      reason: "sensitivity_mismatch",
+    };
+  }
+
+  if (grant.dataBoundary !== request.dataBoundary) {
+    return {
+      active: false,
+      status,
+      reason: "data_boundary_mismatch",
+    };
+  }
+
+  if (!isWithinRetentionBoundary(request.retention, grant.retention)) {
+    return {
+      active: false,
+      status,
+      reason: "retention_mismatch",
+    };
+  }
+
+  return {
+    active: true,
+    status,
+    reason: "grant_active",
+  };
+}
+
+export function isPermissionGrantActiveForRequest(
+  grant: unknown,
+  request: unknown,
+  evaluatedAt: string,
+): boolean {
+  return evaluatePermissionGrantForRequest(grant, request, evaluatedAt).active;
+}
+
 export function requiresMandatoryConfirmation(
   action: Pick<ActionPermissionPolicy, "risk" | "impacts">,
 ): boolean {
@@ -395,5 +790,85 @@ export function requiresMandatoryConfirmation(
     action.impacts.some((impact) =>
       mandatoryConfirmationImpacts.includes(impact),
     )
+  );
+}
+
+function parseTimestamp(timestamp: unknown): number | undefined {
+  if (typeof timestamp !== "string") {
+    return undefined;
+  }
+
+  const parsed = Date.parse(timestamp);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isDataSensitivity(value: unknown): value is DataSensitivity {
+  return dataSensitivities.includes(value as DataSensitivity);
+}
+
+function isDataBoundary(value: unknown): value is DataBoundary {
+  return dataBoundaries.includes(value as DataBoundary);
+}
+
+function isPermissionRetention(value: unknown): value is PermissionRetention {
+  return permissionRetentions.includes(value as PermissionRetention);
+}
+
+function hasValidOptionalTimestamp(timestamp: string | undefined): boolean {
+  return timestamp === undefined || parseTimestamp(timestamp) !== undefined;
+}
+
+function isValidPermissionRequest(
+  request: unknown,
+): request is PermissionRequest {
+  if (request === null || typeof request !== "object") {
+    return false;
+  }
+
+  const candidate = request as Partial<PermissionRequest>;
+
+  return (
+    candidate.state === "requested" &&
+    isNonEmptyString(candidate.id) &&
+    isNonEmptyString(candidate.scope) &&
+    isNonEmptyString(candidate.purpose) &&
+    parseTimestamp(candidate.requestedAt) !== undefined &&
+    isDataSensitivity(candidate.maxSensitivity) &&
+    isDataBoundary(candidate.dataBoundary) &&
+    isPermissionRetention(candidate.retention) &&
+    hasValidOptionalTimestamp(candidate.expiresAt)
+  );
+}
+
+function isValidPermissionGrant(
+  grant: unknown,
+): grant is PermissionGrantRecord {
+  if (grant === null || typeof grant !== "object") {
+    return false;
+  }
+
+  const candidate = grant as Partial<PermissionGrantRecord>;
+  const revokedAt = parseTimestamp(candidate.revokedAt);
+  const expiresAt = parseTimestamp(candidate.expiresAt);
+
+  return (
+    (candidate.state === "granted" ||
+      candidate.state === "revoked" ||
+      candidate.state === "expired") &&
+    isNonEmptyString(candidate.id) &&
+    isNonEmptyString(candidate.scope) &&
+    isNonEmptyString(candidate.purpose) &&
+    parseTimestamp(candidate.grantedAt) !== undefined &&
+    isDataSensitivity(candidate.maxSensitivity) &&
+    isDataBoundary(candidate.dataBoundary) &&
+    isPermissionRetention(candidate.retention) &&
+    (candidate.expiresAt === undefined || expiresAt !== undefined) &&
+    (candidate.revokedAt === undefined || revokedAt !== undefined) &&
+    (candidate.state !== "revoked" || revokedAt !== undefined) &&
+    (candidate.state !== "expired" || expiresAt !== undefined)
   );
 }

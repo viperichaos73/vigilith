@@ -7,6 +7,10 @@ Runs the reusable synthetic end-to-end demo runner from
 
 - `actionKind`: optional synthetic fixture action, defaulting to
   `create_local_draft`.
+- `actionRiskFactors`: optional synthetic risk-factor override for fail-closed
+  examples such as `unknown` or `unclassified`.
+- `actionGrantExpiresAt` and `actionGrantRevokedAt`: optional synthetic action
+  grant state overrides for expired or revoked examples.
 - `occurredAt`, `windowStartsAt`, and `windowEndsAt`: deterministic ISO
   timestamps for fixture evaluation.
 - `purpose`: defaults to `synthetic-assist`.

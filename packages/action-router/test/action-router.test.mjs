@@ -15,6 +15,28 @@ import {
 const createdAt = "2026-06-04T11:59:00.000Z";
 const evaluatedAt = "2026-06-04T12:00:00.000Z";
 const routedAt = "2026-06-04T12:00:01.000Z";
+const activeGrant = {
+  state: "granted",
+  id: "grant-local-draft",
+  scope: "local_draft:create",
+  purpose: "Prepare a local draft for user review.",
+  maxSensitivity: "personal",
+  dataBoundary: "local_ephemeral",
+  retention: "session",
+  grantedAt: "2026-06-04T11:00:00.000Z",
+  expiresAt: "2026-06-04T13:00:00.000Z",
+};
+const localDraftRules = {
+  create_local_draft: {
+    risk: "low",
+    scope: "local_draft:create",
+    confirmation: "allowed",
+    maxSensitivity: "personal",
+    dataBoundary: "local_ephemeral",
+    retention: "session",
+    impacts: [],
+  },
+};
 
 function proposal(risk, riskFactors = [], overrides = {}) {
   return createActionProposal({
@@ -44,6 +66,40 @@ function gate(outcome) {
   };
 }
 
+function policyEngineRouter(rules = localDraftRules) {
+  return new MockActionRouter(
+    new PolicyEngineGate(
+      new DefaultPolicyEngine(rules, () => evaluatedAt),
+      () => evaluatedAt,
+    ),
+    undefined,
+    () => routedAt,
+  );
+}
+
+function localDraftProposal(overrides = {}) {
+  return proposal("low", [], {
+    actionId: "action-local-draft",
+    kind: "create_local_draft",
+    ...overrides,
+  });
+}
+
+function grantFor(overrides = {}) {
+  return { ...activeGrant, ...overrides };
+}
+
+function evaluation(overrides = {}) {
+  return {
+    sensitivity: "personal",
+    dataBoundary: "local_ephemeral",
+    retention: "session",
+    impacts: [],
+    permissionGrants: [grantFor()],
+    ...overrides,
+  };
+}
+
 test("low allowed proposal routes to dry_run and never executes", async () => {
   const router = new MockActionRouter(gate("allowed"), undefined, () => routedAt);
   const result = await router.route(proposal("low"));
@@ -57,43 +113,51 @@ test("low allowed proposal routes to dry_run and never executes", async () => {
   assert.equal(result.executionPlan.executed, false);
 });
 
-test("high and external communication proposals require confirmation", async () => {
+test("high-impact and sensitive proposals cannot auto execute when the gate allows them", async () => {
   const router = new MockActionRouter(gate("allowed"), undefined, () => routedAt);
+  const protectedCases = [
+    ["high-impact", proposal("high")],
+    ["external", proposal("low", ["external_communication"])],
+    ["destructive", proposal("low", ["destructive"])],
+    ["financial", proposal("low", ["financial"])],
+    ["credential", proposal("low", ["credential_access"])],
+    ["privacy-sensitive", proposal("low", ["privacy_sensitive"])],
+    ["arbitrary-code", proposal("low", ["arbitrary_code_execution"])],
+    ["configuration", proposal("low", ["system_configuration_change"])],
+    ["physical-device", proposal("low", ["physical_device_control"])],
+    ["sensitive-sensor", proposal("low", ["sensitive_sensor_access"])],
+  ];
 
-  for (const candidate of [
-    proposal("high"),
-    proposal("low", ["external_communication"]),
-    proposal("low", ["destructive"]),
-    proposal("low", ["financial"]),
-    proposal("low", ["credential_access"]),
-    proposal("low", ["privacy_sensitive"]),
-    proposal("low", ["arbitrary_code_execution"]),
-    proposal("low", ["system_configuration_change"]),
-    proposal("low", ["physical_device_control"]),
-    proposal("low", ["sensitive_sensor_access"]),
-  ]) {
+  for (const [name, candidate] of protectedCases) {
     const result = await router.route(candidate);
 
-    assert.equal(result.policyDecision.outcome, "requires_confirmation");
-    assert.equal(result.status, "requires_confirmation");
-    assert.equal(result.executed, false);
+    assert.equal(result.gateDecision.outcome, "allowed", name);
+    assert.equal(result.policyDecision.outcome, "requires_confirmation", name);
+    assert.equal(result.executionPlan.disposition, "requires_confirmation", name);
+    assert.equal(result.executionPlan.executionMode, "dry_run", name);
+    assert.equal(result.status, "requires_confirmation", name);
+    assert.equal(result.executed, false, name);
+    assert.equal(result.executionPlan.executed, false, name);
   }
 });
 
-test("critical, unknown, and unclassified proposals are blocked", async () => {
+test("critical, unknown, and unclassified proposals fail closed", async () => {
   const router = new MockActionRouter(gate("allowed"), undefined, () => routedAt);
 
-  for (const candidate of [
-    proposal("critical"),
-    proposal("low", ["unknown"]),
-    proposal("low", ["unclassified"]),
-    proposal("low", [], { type: "" }),
+  for (const [name, candidate] of [
+    ["critical risk", proposal("critical")],
+    ["unknown risk factor", proposal("low", ["unknown"])],
+    ["unclassified risk factor", proposal("low", ["unclassified"])],
+    ["missing classification", proposal("low", [], { type: "" })],
   ]) {
     const result = await router.route(candidate);
 
-    assert.equal(result.policyDecision.outcome, "blocked");
-    assert.equal(result.status, "blocked");
-    assert.equal(result.executed, false);
+    assert.equal(result.gateDecision.outcome, "allowed", name);
+    assert.equal(result.policyDecision.outcome, "blocked", name);
+    assert.equal(result.executionPlan.disposition, "blocked", name);
+    assert.equal(result.status, "blocked", name);
+    assert.equal(result.executed, false, name);
+    assert.equal(result.executionPlan.executed, false, name);
   }
 });
 
@@ -217,61 +281,206 @@ test("ConservativeMockPolicyGate applies the shared safety floor", async () => {
   );
 });
 
-test("PolicyEngineGate fails closed without explicit evaluation context", async () => {
-  const router = new MockActionRouter(
-    new PolicyEngineGate(new DefaultPolicyEngine({}, () => evaluatedAt), () => evaluatedAt),
-    undefined,
-    () => routedAt,
-  );
-  const result = await router.route(proposal("low"));
+test("PolicyEngineGate fails closed when explicit evaluation context is missing or partial", async () => {
+  const router = policyEngineRouter();
+  const missingContextCases = [
+    ["missing evaluation context", undefined],
+    [
+      "missing sensitivity",
+      {
+        dataBoundary: "local_ephemeral",
+        retention: "session",
+        impacts: [],
+        permissionGrants: [grantFor()],
+      },
+    ],
+    [
+      "missing dataBoundary",
+      {
+        sensitivity: "personal",
+        retention: "session",
+        impacts: [],
+        permissionGrants: [grantFor()],
+      },
+    ],
+    [
+      "missing retention",
+      {
+        sensitivity: "personal",
+        dataBoundary: "local_ephemeral",
+        impacts: [],
+        permissionGrants: [grantFor()],
+      },
+    ],
+    [
+      "missing impacts",
+      {
+        sensitivity: "personal",
+        dataBoundary: "local_ephemeral",
+        retention: "session",
+        permissionGrants: [grantFor()],
+      },
+    ],
+    [
+      "missing permissionGrants",
+      {
+        sensitivity: "personal",
+        dataBoundary: "local_ephemeral",
+        retention: "session",
+        impacts: [],
+      },
+    ],
+  ];
 
-  assert.equal(result.policyDecision.outcome, "blocked");
-  assert.equal(result.policyDecision.reason, "policy_engine_evaluation_context_required");
-  assert.equal(result.status, "blocked");
-  assert.equal(result.executed, false);
+  for (const [name, candidateEvaluation] of missingContextCases) {
+    const result =
+      candidateEvaluation === undefined
+        ? await router.route(localDraftProposal())
+        : await router.route(localDraftProposal(), candidateEvaluation);
+
+    assert.equal(result.policyDecision.outcome, "blocked", name);
+    assert.equal(
+      result.policyDecision.reason,
+      "policy_engine_evaluation_context_required",
+      name,
+    );
+    assert.equal(result.policyDecision.risk, "critical", name);
+    assert.equal(result.status, "blocked", name);
+    assert.equal(result.executed, false, name);
+  }
+});
+
+test("PolicyEngineGate blocks grant failure paths before dry-run routing", async () => {
+  const router = policyEngineRouter();
+  const grantFailureCases = [
+    {
+      name: "missing grant",
+      evaluation: evaluation({ permissionGrants: [] }),
+    },
+    {
+      name: "revoked grant",
+      evaluation: evaluation({
+        permissionGrants: [
+          grantFor({ revokedAt: "2026-06-04T11:30:00.000Z" }),
+        ],
+      }),
+    },
+    {
+      name: "expired grant",
+      evaluation: evaluation({
+        permissionGrants: [grantFor({ expiresAt: evaluatedAt })],
+      }),
+    },
+    {
+      name: "future grant",
+      evaluation: evaluation({
+        permissionGrants: [
+          grantFor({ grantedAt: "2026-06-04T12:30:00.000Z" }),
+        ],
+      }),
+    },
+    {
+      name: "purpose mismatch",
+      evaluation: evaluation({
+        permissionGrants: [
+          grantFor({ purpose: "different-purpose" }),
+        ],
+      }),
+    },
+    {
+      name: "scope mismatch",
+      evaluation: evaluation({
+        permissionGrants: [grantFor({ scope: "memory:write" })],
+      }),
+    },
+    {
+      name: "sensitivity too high",
+      evaluation: evaluation({
+        permissionGrants: [grantFor({ maxSensitivity: "public" })],
+      }),
+    },
+    {
+      name: "dataBoundary mismatch",
+      evaluation: evaluation({
+        permissionGrants: [grantFor({ dataBoundary: "external" })],
+      }),
+    },
+    {
+      name: "retention mismatch",
+      evaluation: evaluation({
+        permissionGrants: [grantFor({ retention: "do_not_store" })],
+      }),
+    },
+  ];
+
+  for (const { name, evaluation: candidateEvaluation } of grantFailureCases) {
+    const result = await router.route(localDraftProposal(), candidateEvaluation);
+
+    assert.equal(result.gateDecision.outcome, "blocked", name);
+    assert.equal(
+      result.gateDecision.reason,
+      "no_active_matching_permission_grant",
+      name,
+    );
+    assert.equal(result.policyDecision.outcome, "blocked", name);
+    assert.equal(result.executionPlan.disposition, "blocked", name);
+    assert.equal(result.status, "blocked", name);
+    assert.equal(result.executed, false, name);
+  }
+});
+
+test("PolicyEngineGate blocks request boundary mismatches", async () => {
+  const router = policyEngineRouter();
+  const policyRuleMismatchCases = [
+    {
+      name: "sensitivity too high",
+      evaluation: evaluation({
+        sensitivity: "sensitive",
+        permissionGrants: [
+          grantFor({ maxSensitivity: "sensitive" }),
+        ],
+      }),
+    },
+    {
+      name: "dataBoundary mismatch",
+      evaluation: evaluation({
+        dataBoundary: "local_persistent",
+        permissionGrants: [
+          grantFor({ dataBoundary: "local_persistent" }),
+        ],
+      }),
+    },
+    {
+      name: "retention mismatch",
+      evaluation: evaluation({
+        retention: "expires_at",
+        permissionGrants: [
+          grantFor({ retention: "expires_at" }),
+        ],
+      }),
+    },
+  ];
+
+  for (const { name, evaluation: candidateEvaluation } of policyRuleMismatchCases) {
+    const result = await router.route(localDraftProposal(), candidateEvaluation);
+
+    assert.equal(result.gateDecision.outcome, "blocked", name);
+    assert.equal(
+      result.gateDecision.reason,
+      "policy_rule_boundary_mismatch",
+      name,
+    );
+    assert.equal(result.policyDecision.outcome, "blocked", name);
+    assert.equal(result.status, "blocked", name);
+    assert.equal(result.executed, false, name);
+  }
 });
 
 test("PolicyEngineGate routes through policy-memory decisions", async () => {
-  const router = new MockActionRouter(
-    new PolicyEngineGate(
-      new DefaultPolicyEngine(
-        {
-          create_local_draft: {
-            risk: "low",
-            scope: "local_draft:create",
-            confirmation: "allowed",
-            maxSensitivity: "personal",
-            dataBoundary: "local_ephemeral",
-            impacts: [],
-          },
-        },
-        () => evaluatedAt,
-      ),
-      () => evaluatedAt,
-    ),
-    undefined,
-    () => routedAt,
-  );
-  const grant = {
-    id: "grant-local-draft",
-    scope: "local_draft:create",
-    purpose: "Prepare a local draft for user review.",
-    maxSensitivity: "personal",
-    dataBoundary: "local_ephemeral",
-    grantedAt: "2026-06-04T11:00:00.000Z",
-    expiresAt: "2026-06-04T13:00:00.000Z",
-  };
+  const router = policyEngineRouter();
   const result = await router.route(
-    proposal("low", [], {
-      actionId: "action-local-draft",
-      kind: "create_local_draft",
-    }),
-    {
-      sensitivity: "personal",
-      dataBoundary: "local_ephemeral",
-      impacts: [],
-      permissionGrants: [grant],
-    },
+    localDraftProposal(),
+    evaluation(),
   );
 
   assert.equal(result.gateDecision.outcome, "allowed");

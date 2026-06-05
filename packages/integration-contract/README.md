@@ -27,6 +27,10 @@ Inputs:
 
 - `actionKind`: one of the built-in synthetic action fixtures, defaulting to
   `create_local_draft`.
+- `actionRiskFactors`: optional synthetic risk-factor override for fail-closed
+  examples such as `unknown` or `unclassified`.
+- `actionGrantExpiresAt` and `actionGrantRevokedAt`: optional synthetic action
+  grant state overrides for expired or revoked examples.
 - `occurredAt`, `windowStartsAt`, `windowEndsAt`: deterministic ISO timestamps.
 - `purpose`: fixture purpose, defaulting to `synthetic-assist`.
 - `observationSummary`, `eventSummary`: minimized synthetic summaries.
@@ -50,6 +54,29 @@ Safety boundary:
   effects.
 - emits minimized context summaries and metadata only; payload references are
   omitted before context or UI output.
+
+## Synthetic Scenario Matrix
+
+`runSyntheticE2eScenarioMatrix()` returns compact summaries for synthetic demo
+scenarios that help developers compare policy outcomes without enabling any new
+capability:
+
+- `allowed`: active grant and low-risk local draft preview.
+- `requires_confirmation`: privacy-sensitive local persistence without a fresh
+  exact confirmation receipt.
+- `blocked`: critical financial action blocked by policy.
+- `revoked`: local draft grant marked revoked before evaluation.
+- `expired`: local draft grant expired before evaluation.
+- `unknown/unclassified`: proposal risk factors that fail closed.
+
+Each `SyntheticE2eScenarioSummary` includes the scenario label, action kind,
+risk factors, action grant state, policy outcome, policy reason, dry-run status,
+`executed: false`, execution-plan `executed: false`, audit count, performed
+effect count, raw-sensitive-content flag, and the safety boundary flags.
+
+Revoked and expired rows are fixture states only. The matrix does not mutate
+real permission stores, read files, send network traffic, capture sensors, or
+execute actions.
 
 ## Contract Flow
 

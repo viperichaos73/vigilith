@@ -19,8 +19,8 @@ candidate, window, selected items, number of omitted items, and an explanation
 for every included or omitted item.
 
 Each `ContextItem` contains only a bounded summary and metadata. Raw screen
-content, images, audio, messages, payload references, credentials, and token
-values are not part of the snapshot contract.
+content, images, audio, video, messages, payload references, credentials,
+token values, and full prompts are not part of the snapshot contract.
 
 The assembler records omission explanations for purpose mismatches, missing or
 mismatched grants, out-of-scope grants, revoked grants, expired grants, grant
@@ -71,6 +71,16 @@ without changing the current ordering or filtering behavior.
 ## Integration Notes
 
 Context snapshots output only bounded summaries and metadata. They do not
-carry raw screen content, images, audio, messages, credentials, token balances,
-or payload references. If upstream perception temporarily permits a synthetic
-fixture `payloadRef`, context still drops it before snapshot assembly.
+carry raw screen content, images, audio, video, messages, credentials, token
+balances, full prompts, or payload references. If upstream perception
+temporarily permits a synthetic fixture `payloadRef`, context still drops it
+before snapshot assembly.
+
+## Memory Handoff
+
+Context snapshots do not grant memory retention by themselves. Any memory
+handoff must use a minimized `derived_summary`, `user_preference`, or
+`redacted_fact` classification, carry bounded audit references, and pass the
+memory package's retention and redaction validation. Raw screen, message,
+audio, video, credential, token, and full-prompt classifications must not be
+saved.

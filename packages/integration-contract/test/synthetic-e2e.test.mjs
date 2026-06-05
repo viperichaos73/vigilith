@@ -7,6 +7,7 @@ import {
   createSyntheticE2eActionRouter,
   runSyntheticE2eDemo,
   runSyntheticE2eDemoResult,
+  runSyntheticE2eScenarioMatrix,
   syntheticE2eInternalPayloadRef,
 } from "../src/index.ts";
 
@@ -100,6 +101,32 @@ test("protected action classes do not auto execute", async () => {
   }
 });
 
+test("high-risk e2e UI review requires confirmation without execution", async () => {
+  const result = await runSyntheticE2eDemo({
+    actionKind: "send_over_network",
+    output: "demo_result",
+  });
+  const [review] = result.uiState.confirmationReviews;
+
+  assert.ok(review);
+  assert.equal(result.actionResult.policyDecision.outcome, "requires_confirmation");
+  assert.equal(review.policyOutcome, "requires_confirmation");
+  assert.equal(review.policyOutcomeUiState, "requires_confirmation");
+  assert.equal(review.confirmationRequired, true);
+  assert.equal(review.action.risk, "high");
+  assert.equal(review.action.dataBoundary, "external");
+  assert.equal(review.controls.approve.wouldExecuteAction, false);
+  assert.equal(review.controls.deny.visible, true);
+  assert.equal(review.controls.revoke.visible, true);
+  assert.equal(review.controls.pause.visible, true);
+  assert.ok(review.receiptPreview);
+  assert.equal(review.receiptPreview.previewOnly, true);
+  assert.equal(review.receiptPreview.approvalDoesNotExecute, true);
+  assert.equal(review.receiptPreview.wouldExecute, false);
+  assert.deepEqual(review.receiptPreview.performedEffects, []);
+  assert.equal(result.actionResult.executed, false);
+});
+
 test("unknown and unclassified proposals fail closed", async () => {
   for (const riskFactors of [["unknown"], ["unclassified"]]) {
     const result = await createSyntheticE2eActionRouter().route(
@@ -114,4 +141,81 @@ test("unknown and unclassified proposals fail closed", async () => {
     assert.equal(result.status, "blocked");
     assert.equal(result.executed, false);
   }
+});
+
+test("synthetic scenario matrix summarizes policy outcomes without execution", async () => {
+  const rows = await runSyntheticE2eScenarioMatrix();
+
+  assert.deepEqual(
+    rows.map((row) => row.scenario),
+    [
+      "allowed",
+      "requires_confirmation",
+      "blocked",
+      "revoked",
+      "expired",
+      "unknown/unclassified",
+    ],
+  );
+  assert.deepEqual(
+    rows.map((row) => [
+      row.scenario,
+      row.policyOutcome,
+      row.dryRunStatus,
+      row.actionGrantState,
+    ]),
+    [
+      ["allowed", "allowed", "dry_run", "active"],
+      [
+        "requires_confirmation",
+        "requires_confirmation",
+        "requires_confirmation",
+        "active",
+      ],
+      ["blocked", "blocked", "blocked", "active"],
+      ["revoked", "blocked", "blocked", "revoked"],
+      ["expired", "blocked", "blocked", "expired"],
+      ["unknown/unclassified", "blocked", "blocked", "active"],
+    ],
+  );
+
+  for (const row of rows) {
+    assert.equal(row.actionGrantId.length > 0, true, row.scenario);
+    assert.equal(row.actionGrantPurpose, "synthetic-assist", row.scenario);
+    assert.equal(row.actionGrantRetention, row.retention, row.scenario);
+    assert.equal(row.confirmationReview.policyOutcome, row.policyOutcome);
+    assert.equal(row.confirmationReview.approvalDoesNotExecute, true);
+    assert.equal(row.confirmationReview.approveIntentOnly, true);
+    assert.equal(row.confirmationReview.denyIntentOnly, true);
+    assert.equal(row.confirmationReview.revokeIntentOnly, true);
+    assert.equal(row.confirmationReview.pauseIntentOnly, true);
+    assert.equal(row.executed, false, row.scenario);
+    assert.equal(row.planExecuted, false, row.scenario);
+    assert.equal(row.executionMode, "dry_run", row.scenario);
+    assert.equal(row.auditCount, 5, row.scenario);
+    assert.equal(row.performedEffectCount, 0, row.scenario);
+    assert.equal(row.rawSensitiveContentIncluded, false, row.scenario);
+    assert.equal(row.safetyBoundary.dataSource, "synthetic_fixtures_only");
+    assert.equal(row.safetyBoundary.realSensingAvailable, false);
+    assert.equal(row.safetyBoundary.realActionExecutionAvailable, false);
+    assert.equal(row.safetyBoundary.persistsSensitiveData, false);
+    assert.equal(row.safetyBoundary.transmitsSensitiveData, false);
+  }
+
+  const requiresConfirmation = rows.find(
+    (row) => row.scenario === "requires_confirmation",
+  );
+  assert.ok(requiresConfirmation?.receiptPreview);
+  assert.equal(requiresConfirmation.receiptPreview.previewOnly, true);
+  assert.equal(
+    requiresConfirmation.receiptPreview.approvalDoesNotExecute,
+    true,
+  );
+  assert.equal(requiresConfirmation.receiptPreview.wouldExecute, false);
+  assert.equal(requiresConfirmation.receiptPreview.performedEffectCount, 0);
+  assert.equal(
+    requiresConfirmation.receiptPreview
+      .executionRequiresSeparatePolicyEvaluation,
+    true,
+  );
 });

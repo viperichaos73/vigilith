@@ -8,11 +8,13 @@ import {
 
 const now = "2026-06-04T08:00:00.000Z";
 const activeGrant = {
+  state: "granted",
   id: "grant-1",
   scope: "suggestion:create",
   purpose: "assist_user",
   maxSensitivity: "personal",
   dataBoundary: "local_ephemeral",
+  retention: "session",
   grantedAt: "2026-06-04T07:00:00.000Z",
   expiresAt: "2026-06-04T09:00:00.000Z",
 };
@@ -24,6 +26,7 @@ const rules = {
     confirmation: "allowed",
     maxSensitivity: "personal",
     dataBoundary: "local_ephemeral",
+    retention: "session",
   },
   persist_local_memory: {
     risk: "medium",
@@ -31,6 +34,7 @@ const rules = {
     confirmation: "requires_confirmation",
     maxSensitivity: "personal",
     dataBoundary: "local_persistent",
+    retention: "expires_at",
     impacts: ["privacy_sensitive"],
   },
   delete_file: {
@@ -39,6 +43,7 @@ const rules = {
     confirmation: "allowed",
     maxSensitivity: "personal",
     dataBoundary: "local_ephemeral",
+    retention: "session",
     impacts: ["destructive"],
   },
   send_over_network: {
@@ -47,6 +52,7 @@ const rules = {
     confirmation: "allowed",
     maxSensitivity: "sensitive",
     dataBoundary: "external",
+    retention: "session",
     impacts: ["external_communication"],
   },
   make_payment: {
@@ -55,6 +61,7 @@ const rules = {
     confirmation: "requires_confirmation",
     maxSensitivity: "personal",
     dataBoundary: "external",
+    retention: "session",
     impacts: ["financial"],
   },
 };
@@ -68,6 +75,7 @@ function request(overrides = {}) {
     requestedAt: now,
     sensitivity: "personal",
     dataBoundary: "local_ephemeral",
+    retention: "session",
     impacts: [],
     permissionGrants: [activeGrant],
     ...overrides,
@@ -90,6 +98,7 @@ function receiptFor(action, risk, overrides = {}) {
     risk,
     sensitivity: action.sensitivity,
     dataBoundary: action.dataBoundary,
+    retention: action.retention,
     impacts: action.impacts,
     confirmedAt: now,
     expiresAt: "2026-06-04T08:05:00.000Z",
@@ -105,29 +114,67 @@ test("uses only blocked, requires_confirmation, and allowed outcomes", async () 
   assert.equal(allowed.outcome, "allowed");
   assert.equal(isAllowedPolicyDecision(allowed), true);
   assert.deepEqual(allowed.constraints, [
-    "scope_purpose_and_data_boundary_limited",
+    "scope_purpose_data_boundary_and_retention_limited",
     "evaluate_again_immediately_before_execution",
   ]);
 });
 
-test("rejects expired, revoked, mismatched, and future grants", async () => {
+test("blocks inactive, missing, and mismatched grants in the failure-path matrix", async () => {
   const engine = new DefaultPolicyEngine(rules, () => now);
-  const invalidGrants = [
-    grantFor({ expiresAt: now }),
-    grantFor({ revokedAt: "2026-06-04T07:30:00.000Z" }),
-    grantFor({ scope: "memory:write" }),
-    grantFor({ purpose: "different_purpose" }),
-    grantFor({ grantedAt: "2026-06-04T09:00:00.000Z" }),
-    grantFor({ maxSensitivity: "public" }),
-    grantFor({ dataBoundary: "external" }),
+  const grantFailureCases = [
+    {
+      name: "missing grant",
+      permissionGrants: [],
+    },
+    {
+      name: "revoked grant",
+      permissionGrants: [
+        grantFor({ revokedAt: "2026-06-04T07:30:00.000Z" }),
+      ],
+    },
+    {
+      name: "expired grant",
+      permissionGrants: [grantFor({ expiresAt: now })],
+    },
+    {
+      name: "future grant",
+      permissionGrants: [
+        grantFor({ grantedAt: "2026-06-04T09:00:00.000Z" }),
+      ],
+    },
+    {
+      name: "purpose mismatch",
+      permissionGrants: [grantFor({ purpose: "different_purpose" })],
+    },
+    {
+      name: "scope mismatch",
+      permissionGrants: [grantFor({ scope: "memory:write" })],
+    },
+    {
+      name: "sensitivity too high",
+      permissionGrants: [grantFor({ maxSensitivity: "public" })],
+    },
+    {
+      name: "dataBoundary mismatch",
+      permissionGrants: [grantFor({ dataBoundary: "external" })],
+    },
+    {
+      name: "retention mismatch",
+      permissionGrants: [grantFor({ retention: "do_not_store" })],
+    },
   ];
 
-  for (const grant of invalidGrants) {
+  for (const { name, permissionGrants } of grantFailureCases) {
     const decision = await engine.evaluate(
-      request({ permissionGrants: [grant] }),
+      request({ permissionGrants }),
     );
-    assert.equal(decision.outcome, "blocked");
-    assert.equal(decision.reason, "no_active_matching_permission_grant");
+    assert.equal(decision.outcome, "blocked", name);
+    assert.equal(
+      decision.reason,
+      "no_active_matching_permission_grant",
+      name,
+    );
+    assert.equal(decision.confirmationRequest, undefined, name);
   }
 });
 
@@ -150,6 +197,7 @@ test("returns an exact revocable confirmation request for protected actions", as
     risk: "high",
     sensitivity: "personal",
     dataBoundary: "local_ephemeral",
+    retention: "session",
     impacts: ["destructive"],
     requestedAt: now,
     expiresAt: "2026-06-04T08:05:00.000Z",
@@ -164,11 +212,13 @@ test("accepts only a fresh exact confirmation receipt", async () => {
     kind: "persist_local_memory",
     scope: "memory:write",
     dataBoundary: "local_persistent",
+    retention: "expires_at",
     impacts: ["privacy_sensitive"],
     permissionGrants: [
       grantFor({
         scope: "memory:write",
         dataBoundary: "local_persistent",
+        retention: "expires_at",
       }),
     ],
   });
@@ -191,6 +241,7 @@ test("accepts only a fresh exact confirmation receipt", async () => {
     receiptFor(action, "high"),
     receiptFor(action, "medium", { sensitivity: "public" }),
     receiptFor(action, "medium", { dataBoundary: "external" }),
+    receiptFor(action, "medium", { retention: "session" }),
     receiptFor(action, "medium", { impacts: [] }),
     receiptFor(action, "medium", { id: "" }),
     receiptFor(action, "medium", { confirmedAt: "2026-06-04T09:00:00.000Z" }),
@@ -250,6 +301,7 @@ test("blocks malformed requests, unknown actions, and invalid rules", async () =
         confirmation: "unknown_confirmation",
         maxSensitivity: "personal",
         dataBoundary: "local_ephemeral",
+        retention: "session",
       },
     },
     () => now,
@@ -264,6 +316,11 @@ test("blocks malformed requests, unknown actions, and invalid rules", async () =
     (await engine.evaluate(request({ impacts: undefined }))).reason,
     "invalid_action_request",
   );
+  assert.equal(
+    (await engine.evaluate(request({ retention: "unknown_retention" })))
+      .reason,
+    "invalid_action_request",
+  );
   const unknownAction = await engine.evaluate(
     request({ kind: "unknown_action" }),
   );
@@ -276,13 +333,9 @@ test("blocks malformed requests, unknown actions, and invalid rules", async () =
   );
 });
 
-test("blocks missing grants, future requests, and malformed request objects", async () => {
+test("blocks future requests and malformed request objects", async () => {
   const engine = new DefaultPolicyEngine(rules, () => now);
 
-  assert.equal(
-    (await engine.evaluate(request({ permissionGrants: [] }))).reason,
-    "no_active_matching_permission_grant",
-  );
   assert.equal(
     (
       await engine.evaluate(
@@ -294,35 +347,44 @@ test("blocks missing grants, future requests, and malformed request objects", as
   assert.equal((await engine.evaluate(null)).reason, "invalid_action_request");
 });
 
-test("blocks rule boundary and sensitivity mismatches before confirmation", async () => {
+test("blocks policy rule boundary and sensitivity mismatches before confirmation", async () => {
   const engine = new DefaultPolicyEngine(rules, () => now);
+  const ruleFailureCases = [
+    {
+      name: "dataBoundary mismatch",
+      request: request({
+        dataBoundary: "local_persistent",
+        permissionGrants: [
+          grantFor({ dataBoundary: "local_persistent" }),
+        ],
+      }),
+    },
+    {
+      name: "sensitivity too high",
+      request: request({
+        sensitivity: "sensitive",
+        permissionGrants: [
+          grantFor({ maxSensitivity: "sensitive" }),
+        ],
+      }),
+    },
+    {
+      name: "retention mismatch",
+      request: request({
+        retention: "expires_at",
+        permissionGrants: [
+          grantFor({ retention: "expires_at" }),
+        ],
+      }),
+    },
+  ];
 
-  assert.equal(
-    (
-      await engine.evaluate(
-        request({
-          dataBoundary: "local_persistent",
-          permissionGrants: [
-            grantFor({ dataBoundary: "local_persistent" }),
-          ],
-        }),
-      )
-    ).reason,
-    "policy_rule_boundary_mismatch",
-  );
-  assert.equal(
-    (
-      await engine.evaluate(
-        request({
-          sensitivity: "sensitive",
-          permissionGrants: [
-            grantFor({ maxSensitivity: "sensitive" }),
-          ],
-        }),
-      )
-    ).reason,
-    "policy_rule_boundary_mismatch",
-  );
+  for (const { name, request: candidate } of ruleFailureCases) {
+    const decision = await engine.evaluate(candidate);
+    assert.equal(decision.outcome, "blocked", name);
+    assert.equal(decision.reason, "policy_rule_boundary_mismatch", name);
+    assert.equal(decision.confirmationRequest, undefined, name);
+  }
 });
 
 test("rejects malformed grants and confirmation receipts without throwing", async () => {
@@ -331,11 +393,13 @@ test("rejects malformed grants and confirmation receipts without throwing", asyn
     kind: "persist_local_memory",
     scope: "memory:write",
     dataBoundary: "local_persistent",
+    retention: "expires_at",
     impacts: ["privacy_sensitive"],
     permissionGrants: [
       grantFor({
         scope: "memory:write",
         dataBoundary: "local_persistent",
+        retention: "expires_at",
       }),
     ],
   });

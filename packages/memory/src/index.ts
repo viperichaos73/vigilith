@@ -18,6 +18,7 @@ export type MemoryContentClassification =
   | "raw_screen"
   | "raw_message"
   | "raw_audio"
+  | "raw_video"
   | "credential"
   | "token"
   | "full_prompt";
@@ -26,6 +27,7 @@ export type RedactedDataCategory =
   | "screen_content"
   | "message_content"
   | "audio_content"
+  | "video_content"
   | "credential"
   | "token"
   | "full_prompt"
@@ -40,7 +42,7 @@ export interface RedactionMetadata {
 export interface MemoryAuditMetadata {
   readonly createdBy: "user" | "system_derived" | "mock";
   readonly recordedAt: string;
-  readonly consentReference?: string;
+  readonly consentReference: string;
   readonly sourceReferences?: readonly string[];
 }
 
@@ -97,6 +99,7 @@ const blockedContentClassifications: readonly MemoryContentClassification[] = [
   "raw_screen",
   "raw_message",
   "raw_audio",
+  "raw_video",
   "credential",
   "token",
   "full_prompt",
@@ -111,11 +114,13 @@ const redactedDataCategories: readonly RedactedDataCategory[] = [
   "screen_content",
   "message_content",
   "audio_content",
+  "video_content",
   "credential",
   "token",
   "full_prompt",
   "personal_identifier",
 ];
+const maxAuditReferenceLength = 256;
 
 function parseTimestamp(timestamp: unknown): number | undefined {
   if (typeof timestamp !== "string") {
@@ -201,15 +206,18 @@ function hasValidAuditMetadata(audit: unknown): audit is MemoryAuditMetadata {
       candidate.createdBy === "system_derived" ||
       candidate.createdBy === "mock") &&
     typeof candidate.recordedAt === "string" &&
-    (candidate.consentReference === undefined ||
-      (typeof candidate.consentReference === "string" &&
-        candidate.consentReference.trim().length > 0)) &&
+    isBoundedAuditReference(candidate.consentReference) &&
     (candidate.sourceReferences === undefined ||
       (Array.isArray(candidate.sourceReferences) &&
-        candidate.sourceReferences.every(
-          (reference) =>
-            typeof reference === "string" && reference.trim().length > 0,
-        )))
+        candidate.sourceReferences.every(isBoundedAuditReference)))
+  );
+}
+
+function isBoundedAuditReference(reference: unknown): reference is string {
+  return (
+    typeof reference === "string" &&
+    reference.trim().length > 0 &&
+    reference.length <= maxAuditReferenceLength
   );
 }
 
@@ -225,6 +233,33 @@ function hasAuditReferenceToForget(
   consentReference: string,
 ): boolean {
   return entry.audit.consentReference === consentReference;
+}
+
+function redactionMetadataIsComplete(
+  entry: MemoryEntry,
+  now: number,
+  createdAt: number,
+  recordedAt: number,
+): boolean {
+  if (entry.redaction.status === "not_required") {
+    return (
+      entry.redaction.removedCategories.length === 0 &&
+      entry.redaction.redactedAt === undefined
+    );
+  }
+
+  const redactedAt =
+    entry.redaction.redactedAt === undefined
+      ? undefined
+      : parseTimestamp(entry.redaction.redactedAt);
+
+  return (
+    entry.redaction.removedCategories.length > 0 &&
+    redactedAt !== undefined &&
+    redactedAt >= createdAt &&
+    redactedAt >= recordedAt &&
+    redactedAt <= now
+  );
 }
 
 export class InMemoryMemoryStore implements MemoryStore {
@@ -275,7 +310,9 @@ export class InMemoryMemoryStore implements MemoryStore {
       recordedAt === undefined ||
       recordedAt < createdAt ||
       recordedAt > now ||
-      entry.audit.sourceReferences?.some((reference) => reference.length === 0)
+      (entry.audit.createdBy === "system_derived" &&
+        (entry.audit.sourceReferences === undefined ||
+          entry.audit.sourceReferences.length === 0))
     ) {
       throw new MemoryPolicyError(
         "invalid_entry",
@@ -289,28 +326,25 @@ export class InMemoryMemoryStore implements MemoryStore {
     ) {
       throw new MemoryPolicyError(
         "raw_sensitive_content_not_allowed",
-        "Raw screen, message, audio, credential, token, full-prompt, and highly sensitive content cannot be retained.",
+        "Raw screen, message, audio, video, credential, token, full-prompt, and highly sensitive content cannot be retained.",
       );
     }
 
-    if (requiresRedaction(entry)) {
-      const redactedAt =
-        entry.redaction.redactedAt === undefined
-          ? undefined
-          : parseTimestamp(entry.redaction.redactedAt);
-      if (
-        entry.redaction.status !== "redacted" ||
-        entry.redaction.removedCategories.length === 0 ||
-        redactedAt === undefined ||
-        redactedAt < createdAt ||
-        redactedAt < recordedAt ||
-        redactedAt > now
-      ) {
-        throw new MemoryPolicyError(
-          "sensitive_data_not_redacted",
-          "Sensitive or redacted-fact memory requires completed redaction metadata.",
-        );
-      }
+    if (!redactionMetadataIsComplete(entry, now, createdAt, recordedAt)) {
+      const code = requiresRedaction(entry)
+        ? "sensitive_data_not_redacted"
+        : "invalid_entry";
+      throw new MemoryPolicyError(
+        code,
+        "Memory redaction metadata must be internally consistent and complete when redaction occurred.",
+      );
+    }
+
+    if (requiresRedaction(entry) && entry.redaction.status !== "redacted") {
+      throw new MemoryPolicyError(
+        "sensitive_data_not_redacted",
+        "Sensitive or redacted-fact memory requires completed redaction metadata.",
+      );
     }
 
     if (entry.retention === "expires_at") {

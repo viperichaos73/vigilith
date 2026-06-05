@@ -109,7 +109,10 @@ that exists in the workspace.
 Start with [docs/onboarding.md](docs/onboarding.md) for the new developer
 guide, [docs/architecture.md](docs/architecture.md) for the intended data flow,
 [docs/permissions-model.md](docs/permissions-model.md) for the safety boundary,
-and [docs/third-party-license-audit.md](docs/third-party-license-audit.md) for
+[docs/security-readiness.md](docs/security-readiness.md) for the checklist that
+must be complete before real sensing, adapter I/O, action execution, desktop
+runtime, or persistent memory, and
+[docs/third-party-license-audit.md](docs/third-party-license-audit.md) for
 third-party reference boundaries. Read [AGENTS.md](AGENTS.md) before
 contributing with an AI coding agent.
 
@@ -123,10 +126,10 @@ compose while preserving the current safety boundary: fixture-only data, no raw
 sensitive content, no persistence or transmission, and zero performed effects.
 
 Real sensing and action execution are intentionally absent because Vigilith's
-product model is consent-first and policy-controlled. Before any real capture
-or execution path is added, the project needs visible status, denial and
-revocation controls, retention rules, permission documentation, policy tests,
-and confirmation UI for protected actions.
+product model is consent-first and policy-controlled. Before any real capture,
+external I/O, persistent memory, desktop runtime, or execution path is added,
+the project must satisfy the entry conditions in
+[docs/security-readiness.md](docs/security-readiness.md).
 
 ## Next Roadmap
 
@@ -135,4 +138,5 @@ The intended next sequence is:
 1. Add confirmation UI that records explicit, revocable review state without
    treating approval as execution.
 2. Add real capability adapters only after grants, visible status, revocation,
-   retention, policy gating, and failure-path tests are in place.
+   retention, policy gating, security readiness, and failure-path tests are in
+   place.

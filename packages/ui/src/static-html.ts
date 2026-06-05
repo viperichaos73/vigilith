@@ -1,5 +1,8 @@
 import type {
   AuditLogItem,
+  ConfirmationReceiptPreviewModel,
+  ConfirmationReviewControlModel,
+  ConfirmationReviewModel,
   ConsentStatus,
   ContextOmissionModel,
   PermissionGrantUsageModel,
@@ -457,6 +460,7 @@ export function renderSyntheticDevUiHtml(state: UiStateModel): string {
       <div class="column">
         ${renderInterventionSuggestion(state)}
         ${renderPolicyDecision(state)}
+        ${renderConfirmationReviews(state)}
         ${renderDryRunAction(state)}
         ${renderAuditTimeline(state)}
       </div>
@@ -598,6 +602,101 @@ function renderPolicyDecision(state: UiStateModel): string {
   );
 }
 
+function renderConfirmationReviews(state: UiStateModel): string {
+  const reviews = state.confirmationReviews
+    .map((review) => renderConfirmationReview(review))
+    .join("");
+
+  return panel(
+    "Confirmation review",
+    badge(`${state.confirmationReviews.length} UI states`, "review"),
+    `<p class="summary">Confirmation reviews are presentation contracts. Deny, approve, revoke, and pause controls emit intents only; approval does not execute an action.</p>
+    ${reviews}`,
+  );
+}
+
+function renderConfirmationReview(review: ConfirmationReviewModel): string {
+  return `<section class="prompt" aria-label="${escapeHtml(review.title)}">
+    <div class="badge-row">
+      ${badge(formatLabel(review.policyOutcomeUiState), toneForPolicy(review.policyOutcome))}
+      ${badge(`risk: ${formatLabel(review.action.risk)}`, toneForRisk(review.action.risk))}
+      ${badge("approval does not execute", "review")}
+    </div>
+    <h3>${escapeHtml(review.title)}</h3>
+    <p class="summary">${escapeHtml(review.summary)}</p>
+    ${kv([
+      ["Review id", review.id],
+      ["Policy decision", review.policyDecisionId],
+      ["Policy outcome", formatLabel(review.policyOutcome)],
+      ["Confirmation required", String(review.confirmationRequired)],
+      ["Requested at", review.requestedAt],
+      ["Expires at", review.expiresAt ?? "not applicable"],
+      ["Action", `${review.action.actionKind} (${review.action.actionId})`],
+      ["Action summary", review.action.summary],
+      ["Scope", review.action.scope],
+      ["Purpose", review.action.purpose],
+      ["Sensitivity", formatLabel(review.action.sensitivity)],
+      ["Data boundary", formatLabel(review.action.dataBoundary)],
+      ["Impacts", joinOrNone(review.action.impacts.map(formatLabel))],
+      ["Destinations", joinOrNone(review.action.dataDestinations)],
+      ["Retention", review.action.retentionSummary],
+      ["Used grants", joinOrNone(review.action.usedGrantIds)],
+      ["Denial path visible", String(review.denialPathVisible)],
+      ["Revoke visible", String(review.revokeControlVisible)],
+      ["Pause visible", String(review.pauseControlVisible)],
+      ["Approval does not execute", String(review.approvalDoesNotExecute)],
+    ])}
+    ${renderReceiptPreview(review.receiptPreview)}
+    ${renderConfirmationControls(review)}
+  </section>`;
+}
+
+function renderReceiptPreview(
+  receiptPreview: ConfirmationReceiptPreviewModel | undefined,
+): string {
+  if (receiptPreview === undefined) {
+    return `<h3>Receipt preview</h3><p class="summary">No confirmation receipt preview is available for this policy outcome.</p>`;
+  }
+
+  return `<h3>Receipt preview</h3>
+    ${kv([
+      ["Preview id", receiptPreview.id],
+      ["Confirmation request", receiptPreview.confirmationRequestId],
+      ["Policy decision", receiptPreview.policyDecisionId],
+      ["Confirmation requested at", receiptPreview.confirmationRequestedAt],
+      ["Previewed at", receiptPreview.previewedAt],
+      ["Would record confirmed at", receiptPreview.wouldRecordConfirmedAt],
+      ["Expires at", receiptPreview.expiresAt],
+      ["Revocable", String(receiptPreview.revocable)],
+      ["Preview only", String(receiptPreview.previewOnly)],
+      ["Approval does not execute", String(receiptPreview.approvalDoesNotExecute)],
+      ["Would execute", String(receiptPreview.wouldExecute)],
+      ["Performed effects", String(receiptPreview.performedEffects.length)],
+      [
+        "Separate policy evaluation required",
+        String(receiptPreview.executionRequiresSeparatePolicyEvaluation),
+      ],
+    ])}`;
+}
+
+function renderConfirmationControls(review: ConfirmationReviewModel): string {
+  return `<div class="controls" aria-label="Disabled confirmation intent controls">
+    ${renderConfirmationControl(review.controls.approve, "primary")}
+    ${renderConfirmationControl(review.controls.deny, "neutral")}
+    ${renderConfirmationControl(review.controls.revoke, "neutral")}
+    ${renderConfirmationControl(review.controls.pause, "neutral")}
+  </div>`;
+}
+
+function renderConfirmationControl(
+  control: ConfirmationReviewControlModel,
+  tone: "primary" | "neutral",
+): string {
+  const className = tone === "primary" ? "control primary" : "control";
+
+  return `<button class="${className}" type="button" disabled>${escapeHtml(control.label)} intent only (disabled; model enabled: ${String(control.enabled)})</button>`;
+}
+
 function renderDryRunAction(state: UiStateModel): string {
   const action = state.dryRunAction;
 
@@ -714,6 +813,10 @@ function list(items: readonly string[]): string {
   return `<ul class="list">${items
     .map((item) => `<li>${escapeHtml(item)}</li>`)
     .join("")}</ul>`;
+}
+
+function joinOrNone(items: readonly string[]): string {
+  return items.length > 0 ? items.join(", ") : "none";
 }
 
 function badge(label: string, tone: BadgeTone): string {

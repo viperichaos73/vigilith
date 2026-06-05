@@ -26,6 +26,30 @@ consequences, risk, destinations, retention, and whether approval is one-time.
 Denial must remain a clear, first-class option. Prompts must also expose that a
 grant can be revoked and that approval does not execute the proposed action.
 
+## Confirmation Review
+
+Confirmation UI reviews proposed actions after policy evaluation. It must show
+the canonical policy outcome as one of three UI states:
+
+- `allowed` -> `allowed_without_confirmation`
+- `requires_confirmation` -> `requires_confirmation`
+- `blocked` -> `blocked_by_policy`
+
+The review surface must keep deny, approve, revoke, and pause paths visible.
+Those controls are UI intents only. They must not call an adapter, router, or
+executor directly, and they must expose that they would not execute an action.
+
+Approval may preview the confirmation receipt that a future confirmation issuer
+could record, but the preview is not execution. Receipt previews must show the
+action id, request id, scope, purpose, risk, sensitivity, data boundary,
+impacts, expiration, revocability, and the fact that approval does not execute.
+Any future execution still requires a fresh policy evaluation and an execution
+path outside `packages/ui`.
+
+Blocked confirmations must not offer an executable approval path. They may
+still show denial, revocation, and pause controls so the user can understand
+and unwind state without implying that policy can be bypassed.
+
 ## Safety Boundary
 
 Rendering a prompt or receiving a UI response does not authorize execution. UI
@@ -36,7 +60,12 @@ as granted.
 The permission review and revocation entry points must remain visible in
 paused, active, review-required, and blocked states. Revocation must be
 represented as an intent until the owning permission system confirms it.
+Pause must likewise remain an intent until the owning runtime confirms that
+collection and action processing have stopped.
 
 The current `packages/ui` mock state keeps screen, camera, and microphone access
 in `not_requested` state, uses synthetic local-only data, and carries a safety
-boundary saying no real sensing or real action execution is available.
+boundary saying no real sensing or real action execution is available. Its
+confirmation reviews cover allowed, requires-confirmation, and blocked policy
+outcomes, including a high-risk action that requires confirmation but still
+does not execute.

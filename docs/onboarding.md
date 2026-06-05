@@ -183,6 +183,10 @@ Before real sensing or action execution can be added, the project needs:
 - Documentation for new data flows, retention behavior, permissions, and
   third-party license boundaries.
 
+The detailed entry conditions for real sensing, real desktop runtime, real
+external adapter I/O, real action execution, and persistent encrypted memory
+live in [security-readiness.md](security-readiness.md).
+
 ## Next Roadmap
 
 The planned order is:
@@ -203,6 +207,8 @@ inside provider-specific code.
   boundaries.
 - [permissions-model.md](permissions-model.md): grants, policy outcomes,
   confirmation, dry-run actions, and revocation expectations.
+- [security-readiness.md](security-readiness.md): entry conditions before
+  replacing synthetic, mock-only, or dry-run boundaries with real capability.
 - [perception-model.md](perception-model.md): observation boundaries and
   future real collection requirements.
 - [context-model.md](context-model.md): minimized context snapshots and

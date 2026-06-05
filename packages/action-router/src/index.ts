@@ -19,6 +19,7 @@ import type {
   DataBoundary,
   DataSensitivity,
   PermissionGrant,
+  PermissionRetention,
   PolicyDecision as PolicyEngineDecision,
   PolicyEngine,
 } from "@vigilith/policy-engine";
@@ -78,6 +79,7 @@ export interface PolicyGateDecision {
 export interface PolicyGateEvaluation {
   readonly sensitivity?: DataSensitivity;
   readonly dataBoundary?: DataBoundary;
+  readonly retention?: PermissionRetention;
   readonly impacts?: readonly ActionImpact[];
   readonly permissionGrants?: readonly PermissionGrant[];
   readonly confirmationReceipts?: readonly ConfirmationReceipt[];
@@ -86,6 +88,7 @@ export interface PolicyGateEvaluation {
 export interface PolicyEngineEvaluationContext extends PolicyGateEvaluation {
   readonly sensitivity: DataSensitivity;
   readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
   readonly impacts: readonly ActionImpact[];
   readonly permissionGrants: readonly PermissionGrant[];
 }
@@ -199,7 +202,7 @@ export class PolicyEngineGate implements PolicyGate {
         constraints: [
           "policy-engine-required",
           "explicit-permission-grants-required",
-          "explicit-sensitivity-and-boundary-required",
+          "explicit-sensitivity-boundary-and-retention-required",
           "fail-closed",
         ],
         risk: "critical",
@@ -226,6 +229,7 @@ export function mapProposalToPolicyRequest(
     requestedAt: proposal.createdAt,
     sensitivity: evaluation.sensitivity,
     dataBoundary: evaluation.dataBoundary,
+    retention: evaluation.retention,
     impacts: [...evaluation.impacts],
     permissionGrants: [...evaluation.permissionGrants],
     ...(evaluation.confirmationReceipts === undefined ||
@@ -428,6 +432,7 @@ function hasPolicyEngineEvaluationContext(
   return (
     evaluation.sensitivity !== undefined &&
     evaluation.dataBoundary !== undefined &&
+    evaluation.retention !== undefined &&
     Array.isArray(evaluation.impacts) &&
     Array.isArray(evaluation.permissionGrants)
   );
