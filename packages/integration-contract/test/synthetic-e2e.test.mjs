@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  createSyntheticScenarioBrowserModel,
   createSyntheticE2eActionEvaluation,
   createSyntheticE2eActionProposal,
   createSyntheticE2eActionRouter,
@@ -9,6 +10,7 @@ import {
   runSyntheticE2eDemoResult,
   runSyntheticE2eScenarioMatrix,
   syntheticE2eInternalPayloadRef,
+  syntheticScenarioBrowserOrder,
 } from "../src/index.ts";
 
 test("synthetic consent-first e2e flow stays minimized and dry-run only", async () => {
@@ -127,6 +129,41 @@ test("high-risk e2e UI review requires confirmation without execution", async ()
   assert.equal(result.actionResult.executed, false);
 });
 
+test("runner UI state cannot turn approval or receipt preview into execution", async () => {
+  const result = await runSyntheticE2eDemo({
+    actionKind: "send_over_network",
+    output: "demo_result",
+  });
+
+  assert.ok(result.uiState.confirmationReviews.length > 0);
+  assert.deepEqual(result.uiState.dryRunAction.performedEffects, []);
+
+  for (const review of result.uiState.confirmationReviews) {
+    assert.equal(review.approvalDoesNotExecute, true, review.id);
+
+    for (const [controlId, control] of Object.entries(review.controls)) {
+      assert.equal(
+        control.behavior,
+        "emit_intent_only",
+        `${review.id}:${controlId}`,
+      );
+      assert.equal(
+        control.wouldExecuteAction,
+        false,
+        `${review.id}:${controlId}`,
+      );
+    }
+
+    if (review.receiptPreview === undefined) {
+      continue;
+    }
+
+    assert.equal(review.receiptPreview.previewOnly, true, review.id);
+    assert.equal(review.receiptPreview.wouldExecute, false, review.id);
+    assert.deepEqual(review.receiptPreview.performedEffects, [], review.id);
+  }
+});
+
 test("unknown and unclassified proposals fail closed", async () => {
   for (const riskFactors of [["unknown"], ["unclassified"]]) {
     const result = await createSyntheticE2eActionRouter().route(
@@ -179,6 +216,9 @@ test("synthetic scenario matrix summarizes policy outcomes without execution", a
     ],
   );
 
+  assert.equal(rows.every((row) => row.executed === false), true);
+  assert.equal(rows.every((row) => row.planExecuted === false), true);
+
   for (const row of rows) {
     assert.equal(row.actionGrantId.length > 0, true, row.scenario);
     assert.equal(row.actionGrantPurpose, "synthetic-assist", row.scenario);
@@ -202,6 +242,12 @@ test("synthetic scenario matrix summarizes policy outcomes without execution", a
     assert.equal(row.safetyBoundary.transmitsSensitiveData, false);
   }
 
+  for (const row of rows.filter((item) => item.receiptPreview !== undefined)) {
+    assert.equal(row.receiptPreview.previewOnly, true, row.scenario);
+    assert.equal(row.receiptPreview.wouldExecute, false, row.scenario);
+    assert.equal(row.receiptPreview.performedEffectCount, 0, row.scenario);
+  }
+
   const requiresConfirmation = rows.find(
     (row) => row.scenario === "requires_confirmation",
   );
@@ -218,4 +264,86 @@ test("synthetic scenario matrix summarizes policy outcomes without execution", a
       .executionRequiresSeparatePolicyEvaluation,
     true,
   );
+});
+
+test("synthetic scenario browser model exposes dev UI states without capability changes", async () => {
+  const browser = await createSyntheticScenarioBrowserModel();
+
+  assert.equal(browser.id, "synthetic-scenario-browser");
+  assert.equal(browser.dataSource, "synthetic_fixtures_only");
+  assert.deepEqual(browser.scenarioOrder, syntheticScenarioBrowserOrder);
+  assert.deepEqual(
+    browser.scenarios.map((scenario) => scenario.id),
+    [
+      "allowed",
+      "requires_confirmation",
+      "blocked",
+      "revoked",
+      "expired",
+      "unknown/unclassified",
+    ],
+  );
+  assert.deepEqual(
+    browser.groups.map((group) => [group.id, group.scenarioIds]),
+    [
+      ["allowed", ["allowed"]],
+      ["requires_confirmation", ["requires_confirmation"]],
+      ["blocked", ["blocked"]],
+      ["revoked", ["revoked"]],
+      ["expired", ["expired"]],
+      ["unknown/unclassified", ["unknown/unclassified"]],
+    ],
+  );
+
+  for (const scenario of browser.scenarios) {
+    assert.equal(scenario.policyOutcome, scenario.originalSummary.policyOutcome);
+    assert.equal(scenario.dryRunStatus, scenario.originalSummary.dryRunStatus);
+    assert.equal(scenario.executed, false, scenario.id);
+    assert.equal(scenario.retention, scenario.originalSummary.retention);
+    assert.equal(scenario.grantState, scenario.originalSummary.actionGrantState);
+    assert.equal(scenario.grant.id, scenario.originalSummary.actionGrantId);
+    assert.equal(scenario.grant.scope, scenario.originalSummary.actionGrantScope);
+    assert.equal(
+      scenario.confirmationReviewSummary.policyOutcome,
+      scenario.policyOutcome,
+      scenario.id,
+    );
+    assert.equal(
+      scenario.confirmationReviewSummary.approvalDoesNotExecute,
+      true,
+      scenario.id,
+    );
+    assert.equal(
+      scenario.confirmationReviewSummary.approveIntentOnly,
+      true,
+      scenario.id,
+    );
+    assert.equal(
+      scenario.confirmationReviewSummary.denyIntentOnly,
+      true,
+      scenario.id,
+    );
+    assert.equal(
+      scenario.confirmationReviewSummary.revokeIntentOnly,
+      true,
+      scenario.id,
+    );
+    assert.equal(
+      scenario.confirmationReviewSummary.pauseIntentOnly,
+      true,
+      scenario.id,
+    );
+    assert.equal(scenario.performedEffectCount, 0, scenario.id);
+    assert.equal(scenario.rawSensitiveContentIncluded, false, scenario.id);
+    assert.equal(scenario.safetyBoundary.dataSource, "synthetic_fixtures_only");
+    assert.equal(scenario.safetyBoundary.realSensingAvailable, false);
+    assert.equal(scenario.safetyBoundary.realActionExecutionAvailable, false);
+    assert.equal(scenario.safetyBoundary.persistsSensitiveData, false);
+    assert.equal(scenario.safetyBoundary.transmitsSensitiveData, false);
+  }
+
+  assert.equal(browser.realSensingAvailable, false);
+  assert.equal(browser.realActionExecutionAvailable, false);
+  assert.equal(browser.persistsSensitiveData, false);
+  assert.equal(browser.transmitsSensitiveData, false);
 });

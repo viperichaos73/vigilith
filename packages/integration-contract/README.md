@@ -78,6 +78,36 @@ Revoked and expired rows are fixture states only. The matrix does not mutate
 real permission stores, read files, send network traffic, capture sensors, or
 execute actions.
 
+## Synthetic Scenario Browser
+
+`createSyntheticScenarioBrowserModel()` builds a reusable dev-UI browser model
+from the scenario matrix. It preserves the stable display order:
+
+- `allowed`
+- `requires_confirmation`
+- `blocked`
+- `revoked`
+- `expired`
+- `unknown/unclassified`
+
+Each `SyntheticScenarioBrowserScenarioSummary` includes:
+
+- `policyOutcome`
+- `dryRunStatus`
+- `executed: false`
+- `retention`
+- `grantState` and the scoped grant summary
+- `confirmationReviewSummary`
+- `safetyBoundary`
+
+The browser helper is presentation-only. It calls the synthetic matrix runner,
+keeps approval controls as intent-only review state, and exposes no real
+sensing, network, file-system persistence, credential, account, token-balance,
+or action-execution capability.
+
+Use `createSyntheticScenarioBrowserModelFromSummaries()` when a test or dev UI
+already has matrix rows and only needs the browser-shaped model.
+
 ## Contract Flow
 
 ```text

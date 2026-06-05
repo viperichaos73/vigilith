@@ -342,6 +342,7 @@ export interface UiStateModel {
   readonly auditTimeline: AuditTimelineModel;
   readonly consentStatuses: readonly ConsentStatus[];
   readonly permissionPrompts: readonly PermissionPromptModel[];
+  readonly intentLog?: UiIntentLogModel;
 }
 
 export type UiIntent =
@@ -351,6 +352,10 @@ export type UiIntent =
     }
   | {
       readonly type: "resume_requested";
+    }
+  | {
+      readonly type: "select_scenario_requested";
+      readonly scenarioId: string;
     }
   | {
       readonly type: "review_permissions_requested";
@@ -384,6 +389,66 @@ export type UiIntent =
       readonly promptId: string;
       readonly response: "approve_once" | "deny";
     };
+
+export type UiIntentLogIntentType =
+  | "approve"
+  | "deny"
+  | "revoke"
+  | "pause"
+  | "resume"
+  | "select_scenario"
+  | "review_permissions"
+  | "review_audit"
+  | "permission_response";
+
+export interface UiIntentLogEvent {
+  readonly occurredAt: string;
+  readonly intent: UiIntent;
+  readonly id?: string;
+}
+
+export interface UiIntentLogItemBase {
+  readonly id: string;
+  readonly occurredAt: string;
+  readonly intentType: UiIntentLogIntentType;
+  readonly sourceIntentType: UiIntent["type"];
+  readonly relatedIds: readonly [string, ...string[]];
+  readonly summary: string;
+  readonly sensitiveDetailsRedacted: true;
+  readonly createsConfirmationReceipt: false;
+  readonly wouldExecuteAction: false;
+  readonly actionExecuted: false;
+  readonly adapterCalled: false;
+  readonly performedEffects: readonly [];
+}
+
+export type ApprovalUiIntentLogItem = UiIntentLogItemBase & {
+  readonly intentType: "approve";
+  readonly approvalDoesNotExecute: true;
+};
+
+export type UiIntentLogItem =
+  | ApprovalUiIntentLogItem
+  | (UiIntentLogItemBase & {
+      readonly intentType: Exclude<
+        UiIntentLogIntentType,
+        "approve"
+      >;
+    });
+
+export interface UiIntentLogModel {
+  readonly title: string;
+  readonly explanationSummary: string;
+  readonly latestAt?: string;
+  readonly items: readonly UiIntentLogItem[];
+  readonly alwaysVisible: true;
+  readonly sensitiveDetailsRedacted: true;
+  readonly createsConfirmationReceipts: false;
+  readonly actionsExecuted: false;
+  readonly adaptersCalled: false;
+  readonly revokeIntentsVisible: true;
+  readonly pauseIntentsVisible: true;
+}
 
 export interface UiIntentSink {
   submit(intent: UiIntent): void;

@@ -6,8 +6,8 @@ useful, decides whether intervention is justified, and routes actions through a
 permission-aware policy layer.
 
 This repository currently contains provider-neutral contracts, deterministic
-mocks, dry-run action routing, reusable synthetic e2e state, a generated local
-synthetic dev UI fixture, and tests for the safety boundary. It does not yet
+mocks, dry-run action routing, reusable synthetic e2e state, generated local
+synthetic dev UI fixtures, and tests for the safety boundary. It does not yet
 capture screens, record audio or video, connect accounts, persist sensitive
 context, invoke models, or execute real-world actions.
 
@@ -76,7 +76,8 @@ Implemented today:
   disclosure, visible controls, synthetic ambient state, permissions, audit
   timeline, and dry-run action state.
 - Synthetic examples under `examples/`, including a generated static local dev
-  UI fixture rendered from the synthetic e2e runner output.
+  UI fixture, a local interactive dev UI shell, and scenario browser models
+  rendered from synthetic e2e runner output.
 
 Not implemented yet:
 
@@ -111,7 +112,10 @@ guide, [docs/architecture.md](docs/architecture.md) for the intended data flow,
 [docs/permissions-model.md](docs/permissions-model.md) for the safety boundary,
 [docs/security-readiness.md](docs/security-readiness.md) for the checklist that
 must be complete before real sensing, adapter I/O, action execution, desktop
-runtime, or persistent memory, and
+runtime, or persistent memory,
+[docs/dev/interactive-dev-ui.md](docs/dev/interactive-dev-ui.md) for the
+development-only UI surfaces that demonstrate consent lifecycle, confirmation
+review, scenario matrix, and intent-log expectations, and
 [docs/third-party-license-audit.md](docs/third-party-license-audit.md) for
 third-party reference boundaries. Read [AGENTS.md](AGENTS.md) before
 contributing with an AI coding agent.
@@ -124,6 +128,8 @@ candidate, minimized context snapshot, action proposal, policy evaluation,
 dry-run action result, and UI/audit model. It proves that the pieces can
 compose while preserving the current safety boundary: fixture-only data, no raw
 sensitive content, no persistence or transmission, and zero performed effects.
+The local synthetic UI and local interactive dev UI shell are documented in
+[docs/dev/interactive-dev-ui.md](docs/dev/interactive-dev-ui.md).
 
 Real sensing and action execution are intentionally absent because Vigilith's
 product model is consent-first and policy-controlled. Before any real capture,

@@ -7,15 +7,20 @@ Framework-neutral presentation contracts for Vigilith user experiences.
 - Define permission panel, context snapshot, intervention, policy decision,
   confirmation review, receipt preview, dry-run action, ambient status, and
   audit timeline view models.
+- Define a framework-neutral UI intent log model for approve, deny, revoke,
+  pause, resume, and development scenario-selection intents.
 - Keep safety-critical explanations visible and consistent.
 - Represent UI intents without granting authority to execute them, including
   denial, approval, revocation, and pause requests.
 - Provide synthetic, local-only mock state for UI development and tests.
 - Carry a `SafetyBoundaryModel` so development renderers can visibly state that
   real sensing and real action execution are unavailable.
-- Render an existing synthetic `UiStateModel` to static local HTML for
-  development review without adding a runtime, adapter, or action execution
-  path.
+- Render an existing synthetic `UiStateModel` to static local HTML or a local
+  interactive development shell without adding a runtime, adapter, or action
+  execution path.
+- Provide a framework-neutral development UI state machine for local scenario
+  selection, permission lifecycle review, confirmation review, pause/resume
+  controls, and audit updates.
 - Allow a future Tauri or Electron app to choose its own rendering framework.
 
 ## Trust Boundary
@@ -34,6 +39,16 @@ an intervention suggestion, policy decision, confirmation review, dry-run
 result, and explainable audit timeline. Pause, permission, confirmation,
 revocation, and audit controls remain presentation intents and never grant
 execution authority.
+
+`UiIntentLogModel` records UI choices as audit-friendly, framework-neutral
+presentation data. Each `UiIntentLogItem` carries `occurredAt`, an intent type,
+stable related ids, a minimized summary, and
+`sensitiveDetailsRedacted: true`. Approval log entries additionally carry
+`approvalDoesNotExecute: true` and `wouldExecuteAction: false`. The intent log
+does not create confirmation receipts, execute actions, persist authority, or
+call adapters; it only preserves the user's visible UI intent for review.
+Revoke and pause intents remain visible as pending UI intents until the owning
+permission system or runtime confirms the actual state change.
 
 Permission prompts explicitly model denial, one-time approval labels,
 post-grant revocation, local-only data destinations, and the fact that approval
@@ -56,6 +71,41 @@ mistaken for action execution.
 existing `UiStateModel`. It emits inert static HTML, includes no scripts, and
 must continue to show "synthetic fixtures only", "no real sensing", "no real
 action execution", and "approval does not execute" in the generated page.
+
+## Development UI State Machine
+
+`createDevUiStateMachineState` and `applyDevUiIntent` define a pure,
+framework-neutral reducer for local development UI state. It is intended for
+app shells, storybook-like fixtures, and tests that need to exercise consent
+and confirmation screens without connecting to a runtime.
+
+The state machine models permission lifecycle states as
+`requested`, `granted`, `denied`, `revoked`, and `expired`, matching the
+provider-neutral permissions lifecycle vocabulary. It also models confirmation
+review outcomes as `allowed`, `requires_confirmation`, or `blocked`, with
+`policyOutcomeToUiState` used for presentation state.
+
+Supported development intents are `approve`, `deny`, `revoke`, `pause`,
+`resume`, and `select_scenario`. These intents only update local UI state and
+the local audit list. They do not call adapters, route actions, persist
+sensitive data, transmit data, issue real confirmation receipts, or execute
+actions. The top-level state, confirmation review state, and audit records keep
+`approvalDoesNotExecute: true`; action-like surfaces keep `wouldExecute: false`,
+`performedEffects: []`, `confirmationReceiptIssued: false`, and `receiptId:
+null`.
+
+The reducer fails closed. Malformed intents, unknown scenario IDs, target ID
+mismatches, attempts to approve blocked reviews, attempts to revoke non-granted
+permissions, or attempts to resume a blocked review move the local UI into a
+blocked state and append a redacted audit item explaining why.
+
+## Interactive Dev Shell
+
+`renderInteractiveDevUiShellHtml` is a zero-dependency local development shell
+for the same `UiStateModel`. Its script only changes in-page demo state and
+appends local `UiIntent` log entries. It does not call network, storage,
+desktop, sensing, provider-adapter, or action-execution APIs, and approval
+still does not execute.
 
 ## Outcome And Risk Vocabulary
 
@@ -93,11 +143,17 @@ synthetic UI state reports only a maximum sensitivity summary and keeps
   `ConfirmationReceiptPreviewModel`
 - `DryRunActionModel`
 - `AuditLogItem` and `AuditTimelineModel`
+- `UiIntentLogModel`, `UiIntentLogItem`, `UiIntentLogEvent`, and
+  `createUiIntentLog`
 - `CoreRiskLevel`, `UiRiskLevel`, `CoreSensitivityLevel`, `PolicyOutcome`,
   `PolicyOutcomeUiState`, `policyOutcomeToAuditOutcome`, and
   `policyOutcomeToUiState`
 - `UiStateModel`, `UiIntent`, and `UiIntentSink`
+- `DevUiStateMachineState`, `DevUiIntent`, `DevUiPermissionLifecycleState`,
+  `DevUiConfirmationReviewStateModel`, `createDevUiStateMachineState`,
+  `applyDevUiIntent`, and `defaultDevUiScenarios`
 - `mockUiState`
 - `renderSyntheticDevUiHtml`
+- `renderInteractiveDevUiShellHtml`
 
 This package contains no desktop shell and performs no sensing or actions.

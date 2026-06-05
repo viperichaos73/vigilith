@@ -1,3 +1,4 @@
+import { createUiIntentLog } from "./intent-log.ts";
 import { policyOutcomeToUiState } from "./view-models.ts";
 import type {
   ConfirmationReviewControlsModel,
@@ -278,6 +279,75 @@ export const mockUiState: UiStateModel = {
       "This is a dry run and the mock policy decision requires confirmation.",
     policyDecisionId: mockPolicyDecisionId,
   },
+  intentLog: createUiIntentLog(
+    [
+      {
+        id: "intent-select-scenario",
+        occurredAt: "2026-06-04T00:00:01.000Z",
+        intent: {
+          type: "select_scenario_requested",
+          scenarioId: "scenario-synthetic-focus-window",
+        },
+      },
+      {
+        id: "intent-pause",
+        occurredAt: "2026-06-04T00:00:02.000Z",
+        intent: {
+          type: "pause_requested",
+          wouldExecuteAction: false,
+        },
+      },
+      {
+        id: "intent-resume",
+        occurredAt: "2026-06-04T00:00:03.000Z",
+        intent: {
+          type: "resume_requested",
+        },
+      },
+      {
+        id: "intent-deny-confirmation",
+        occurredAt: "2026-06-04T00:00:04.000Z",
+        intent: {
+          type: "deny_confirmation_requested",
+          reviewId: "confirmation-review-high-risk-external",
+          wouldExecuteAction: false,
+        },
+      },
+      {
+        id: "intent-approve-confirmation",
+        occurredAt: "2026-06-04T00:00:05.000Z",
+        intent: {
+          type: "approve_confirmation_requested",
+          reviewId: "confirmation-review-high-risk-external",
+          receiptPreviewId: "receipt-preview-send-synthetic-summary",
+          wouldExecuteAction: false,
+        },
+      },
+      {
+        id: "intent-revoke-confirmation",
+        occurredAt: "2026-06-04T00:00:06.000Z",
+        intent: {
+          type: "revoke_confirmation_requested",
+          reviewId: "confirmation-review-high-risk-external",
+          receiptPreviewId: "receipt-preview-send-synthetic-summary",
+          wouldExecuteAction: false,
+        },
+      },
+      {
+        id: "intent-revoke-permission",
+        occurredAt: "2026-06-04T00:00:07.000Z",
+        intent: {
+          type: "revoke_permission_requested",
+          grantId: mockGrantId,
+        },
+      },
+    ],
+    {
+      title: "Synthetic UI intent log",
+      explanationSummary:
+        "Recorded dev UI choices as inert intents only; no confirmation receipts, action execution, or adapter calls occurred.",
+    },
+  ),
   auditTimeline: {
     title: "Synthetic ambient flow timeline",
     explanationSummary:

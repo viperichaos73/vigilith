@@ -78,6 +78,11 @@ only a suggestion; it cannot authorize an action. Every action proposal must
 pass through the policy engine or a fail-closed policy-gate adapter before the
 dry-run router records a result.
 
+The development UI boundary for inspecting this flow, including the static
+synthetic HTML fixture, local interactive dev UI shell, scenario browser, and
+intent log expectations, is documented in
+[dev/interactive-dev-ui.md](dev/interactive-dev-ui.md).
+
 ## Adapter Policy
 
 Adapters contain Vigilith-owned compatibility contracts, not vendored
@@ -96,8 +101,9 @@ integrations implement contracts exposed by provider-neutral packages.
 Implemented today: provider-neutral contracts, deterministic mocks, policy
 evaluation, confirmation request/receipt checks, dry-run action routing,
 synthetic UI/audit models, a reusable synthetic e2e runner, a generated local
-synthetic dev UI fixture, a desktop placeholder shell, mock-only adapter
-manifests, and synthetic examples.
+synthetic dev UI fixture, a local interactive dev UI shell, a scenario browser
+model, a desktop placeholder shell, mock-only adapter manifests, and synthetic
+examples.
 
 Not implemented today: real observation, account connection, storage of
 sensitive context, model invocation, external I/O, production desktop

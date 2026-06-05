@@ -7,6 +7,7 @@ import type {
   ContextOmissionModel,
   PermissionGrantUsageModel,
   PermissionPromptModel,
+  UiIntentLogItem,
   UiRiskLevel,
   UiStateModel,
 } from "./view-models.js";
@@ -463,6 +464,7 @@ export function renderSyntheticDevUiHtml(state: UiStateModel): string {
         ${renderConfirmationReviews(state)}
         ${renderDryRunAction(state)}
         ${renderAuditTimeline(state)}
+        ${renderIntentLog(state)}
       </div>
     </div>
 
@@ -725,6 +727,31 @@ function renderAuditTimeline(state: UiStateModel): string {
   );
 }
 
+function renderIntentLog(state: UiStateModel): string {
+  if (state.intentLog === undefined) {
+    return "";
+  }
+
+  const items = state.intentLog.items.map(renderIntentLogItem).join("");
+
+  return panel(
+    "UI intent log",
+    `${badge("intent only", "review")}${badge("no adapter calls", "safe")}`,
+    `<p class="summary">${escapeHtml(state.intentLog.explanationSummary)}</p>
+    ${kv([
+      ["Latest at", state.intentLog.latestAt ?? "none"],
+      ["Always visible", String(state.intentLog.alwaysVisible)],
+      ["Sensitive details redacted", String(state.intentLog.sensitiveDetailsRedacted)],
+      ["Creates confirmation receipts", String(state.intentLog.createsConfirmationReceipts)],
+      ["Actions executed", String(state.intentLog.actionsExecuted)],
+      ["Adapters called", String(state.intentLog.adaptersCalled)],
+      ["Revoke intents visible", String(state.intentLog.revokeIntentsVisible)],
+      ["Pause intents visible", String(state.intentLog.pauseIntentsVisible)],
+    ])}
+    <ol class="timeline">${items}</ol>`,
+  );
+}
+
 function renderGrantRow(grant: PermissionGrantUsageModel): string {
   return `<tr>
     <td>${escapeHtml(grant.capabilityLabel)}<br><span class="summary">${escapeHtml(grant.grantId)}</span></td>
@@ -782,6 +809,23 @@ function renderAuditItem(item: AuditLogItem): string {
       <h3>${escapeHtml(item.title)}</h3>
       <p>${escapeHtml(item.summary)} ${escapeHtml(item.explanation)}</p>
       <p>Related: ${escapeHtml(item.relatedIds.join(", "))}. Sensitive details redacted: ${escapeHtml(String(item.sensitiveDetailsRedacted))}.</p>
+    </div>
+  </li>`;
+}
+
+function renderIntentLogItem(item: UiIntentLogItem): string {
+  return `<li>
+    <time datetime="${escapeHtml(item.occurredAt)}">${escapeHtml(item.occurredAt)}</time>
+    <div>
+      <div class="badge-row">
+        ${badge(formatLabel(item.intentType), "review")}
+        ${badge("redacted", "safe")}
+        ${badge("would execute: false", "safe")}
+      </div>
+      <h3>${escapeHtml(formatLabel(item.intentType))} intent</h3>
+      <p>${escapeHtml(item.summary)}</p>
+      <p>Source: ${escapeHtml(item.sourceIntentType)}. Related: ${escapeHtml(item.relatedIds.join(", "))}. Sensitive details redacted: ${escapeHtml(String(item.sensitiveDetailsRedacted))}.</p>
+      <p>Creates confirmation receipt: ${escapeHtml(String(item.createsConfirmationReceipt))}. Action executed: ${escapeHtml(String(item.actionExecuted))}. Adapter called: ${escapeHtml(String(item.adapterCalled))}. Performed effects: ${escapeHtml(String(item.performedEffects.length))}.</p>
     </div>
   </li>`;
 }

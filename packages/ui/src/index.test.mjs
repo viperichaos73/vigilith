@@ -1,12 +1,28 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import {
+  createUiIntentLog,
+  createUiIntentLogItem,
+  recordUiIntent,
+  relatedIdsForUiIntent,
+} from "./intent-log.ts";
+import { renderInteractiveDevUiShellHtml } from "./interactive-shell.ts";
 import { mockUiState } from "./mock-state.ts";
 import { renderSyntheticDevUiHtml } from "./static-html.ts";
+import {
+  applyDevUiIntent,
+  createDevUiStateMachineState,
+  defaultDevUiScenarios,
+} from "./dev-ui-state-machine.ts";
 import {
   policyOutcomeToAuditOutcome,
   policyOutcomeToUiState,
 } from "./view-models.ts";
+
+const stateMachineNow = "2026-06-04T00:00:00.000Z";
+const stateMachineLater = "2026-06-04T00:01:00.000Z";
 
 test("mock UI state keeps real sensors unrequested", () => {
   const sensitiveCapabilities = ["screen-capture", "microphone", "camera"];
@@ -75,6 +91,12 @@ test("mock confirmation reviews expose every policy outcome UI state", () => {
       "blocked_by_policy",
     ],
   );
+  assert.equal(
+    mockUiState.confirmationReviews.every(
+      (review) => review.approvalDoesNotExecute === true,
+    ),
+    true,
+  );
 
   for (const review of mockUiState.confirmationReviews) {
     assert.equal(review.policyOutcomeUiState, policyOutcomeToUiState(review.policyOutcome));
@@ -94,6 +116,41 @@ test("mock confirmation reviews expose every policy outcome UI state", () => {
     assert.equal(review.controls.revoke.wouldExecuteAction, false);
     assert.equal(review.controls.pause.wouldExecuteAction, false);
   }
+});
+
+test("mock UI state keeps approvals, receipts, and dry runs non-executing", () => {
+  assert.ok(mockUiState.confirmationReviews.length > 0);
+  assert.deepEqual(mockUiState.dryRunAction.performedEffects, []);
+
+  let receiptPreviewCount = 0;
+
+  for (const review of mockUiState.confirmationReviews) {
+    assert.equal(review.approvalDoesNotExecute, true, review.id);
+
+    for (const [controlId, control] of Object.entries(review.controls)) {
+      assert.equal(
+        control.behavior,
+        "emit_intent_only",
+        `${review.id}:${controlId}`,
+      );
+      assert.equal(
+        control.wouldExecuteAction,
+        false,
+        `${review.id}:${controlId}`,
+      );
+    }
+
+    if (review.receiptPreview === undefined) {
+      continue;
+    }
+
+    receiptPreviewCount += 1;
+    assert.equal(review.receiptPreview.previewOnly, true, review.id);
+    assert.equal(review.receiptPreview.wouldExecute, false, review.id);
+    assert.deepEqual(review.receiptPreview.performedEffects, [], review.id);
+  }
+
+  assert.ok(receiptPreviewCount > 0);
 });
 
 test("mock high-risk confirmation review previews a receipt without execution", () => {
@@ -152,6 +209,163 @@ test("mock audit timeline explains every synthetic flow step", () => {
   }
 });
 
+test("intent log helper orders records by occurrence time", () => {
+  const log = createUiIntentLog([
+    {
+      id: "later",
+      occurredAt: "2026-06-04T00:02:00.000Z",
+      intent: {
+        type: "resume_requested",
+      },
+    },
+    {
+      id: "earlier",
+      occurredAt: "2026-06-04T00:01:00.000Z",
+      intent: {
+        type: "pause_requested",
+        wouldExecuteAction: false,
+      },
+    },
+    {
+      id: "middle",
+      occurredAt: "2026-06-04T00:01:30.000Z",
+      intent: {
+        type: "select_scenario_requested",
+        scenarioId: "scenario-synthetic-focus-window",
+      },
+    },
+  ]);
+
+  assert.deepEqual(
+    log.items.map((item) => item.id),
+    ["earlier", "middle", "later"],
+  );
+  assert.equal(log.latestAt, "2026-06-04T00:02:00.000Z");
+});
+
+test("intent log records required redacted audit fields for UI intents", () => {
+  assert.ok(mockUiState.intentLog);
+  assert.equal(mockUiState.intentLog.alwaysVisible, true);
+  assert.equal(mockUiState.intentLog.sensitiveDetailsRedacted, true);
+  assert.equal(mockUiState.intentLog.createsConfirmationReceipts, false);
+  assert.equal(mockUiState.intentLog.actionsExecuted, false);
+  assert.equal(mockUiState.intentLog.adaptersCalled, false);
+  assert.equal(mockUiState.intentLog.revokeIntentsVisible, true);
+  assert.equal(mockUiState.intentLog.pauseIntentsVisible, true);
+  assert.deepEqual(
+    mockUiState.intentLog.items.map((item) => item.intentType),
+    ["select_scenario", "pause", "resume", "deny", "approve", "revoke", "revoke"],
+  );
+
+  for (const item of mockUiState.intentLog.items) {
+    assert.match(item.occurredAt, /^\d{4}-\d{2}-\d{2}T/);
+    assert.ok(item.intentType.length > 0);
+    assert.ok(item.relatedIds.length > 0);
+    assert.ok(item.summary.length > 0);
+    assert.equal(item.sensitiveDetailsRedacted, true);
+    assert.equal(item.createsConfirmationReceipt, false);
+    assert.equal(item.wouldExecuteAction, false);
+    assert.equal(item.actionExecuted, false);
+    assert.equal(item.adapterCalled, false);
+    assert.deepEqual(item.performedEffects, []);
+  }
+});
+
+test("approve intent log cannot be mistaken for receipt creation or execution", () => {
+  const item = createUiIntentLogItem({
+    id: "approve-check",
+    occurredAt: "2026-06-04T00:03:00.000Z",
+    intent: {
+      type: "approve_confirmation_requested",
+      reviewId: "confirmation-review-high-risk-external",
+      receiptPreviewId: "receipt-preview-send-synthetic-summary",
+      wouldExecuteAction: false,
+    },
+  });
+
+  assert.equal(item.intentType, "approve");
+  assert.equal(item.sourceIntentType, "approve_confirmation_requested");
+  assert.deepEqual(item.relatedIds, [
+    "confirmation-review-high-risk-external",
+    "receipt-preview-send-synthetic-summary",
+  ]);
+  assert.equal(item.approvalDoesNotExecute, true);
+  assert.equal(item.wouldExecuteAction, false);
+  assert.equal(item.createsConfirmationReceipt, false);
+  assert.equal(item.actionExecuted, false);
+  assert.equal(item.adapterCalled, false);
+  assert.match(item.summary, /does not execute/i);
+  assert.match(item.summary, /create a confirmation receipt/i);
+});
+
+test("recording a later intent preserves inert log flags and ordering", () => {
+  const log = createUiIntentLog([
+    {
+      id: "approve-first",
+      occurredAt: "2026-06-04T00:03:00.000Z",
+      intent: {
+        type: "approve_confirmation_requested",
+        reviewId: "confirmation-review-high-risk-external",
+        receiptPreviewId: "receipt-preview-send-synthetic-summary",
+        wouldExecuteAction: false,
+      },
+    },
+  ]);
+
+  const updated = recordUiIntent(log, {
+    id: "deny-earlier",
+    occurredAt: "2026-06-04T00:02:00.000Z",
+    intent: {
+      type: "deny_confirmation_requested",
+      reviewId: "confirmation-review-high-risk-external",
+      wouldExecuteAction: false,
+    },
+  });
+
+  assert.deepEqual(
+    updated.items.map((item) => item.id),
+    ["deny-earlier", "approve-first"],
+  );
+  assert.equal(updated.latestAt, "2026-06-04T00:03:00.000Z");
+  assert.equal(updated.createsConfirmationReceipts, false);
+  assert.equal(updated.actionsExecuted, false);
+  assert.equal(updated.adaptersCalled, false);
+});
+
+test("revoke and pause intents stay visible and related", () => {
+  assert.deepEqual(
+    relatedIdsForUiIntent({
+      type: "pause_requested",
+      wouldExecuteAction: false,
+    }),
+    ["ambient-status"],
+  );
+  assert.deepEqual(
+    relatedIdsForUiIntent({
+      type: "resume_requested",
+    }),
+    ["ambient-status"],
+  );
+  assert.deepEqual(
+    relatedIdsForUiIntent({
+      type: "revoke_permission_requested",
+      grantId: "grant-synthetic-calendar-summary",
+    }),
+    ["grant-synthetic-calendar-summary"],
+  );
+
+  assert.ok(mockUiState.intentLog);
+  assert.ok(
+    mockUiState.intentLog.items.some((item) => item.intentType === "pause"),
+  );
+  assert.ok(
+    mockUiState.intentLog.items.some((item) => item.intentType === "resume"),
+  );
+  assert.ok(
+    mockUiState.intentLog.items.some((item) => item.intentType === "revoke"),
+  );
+});
+
 test("synthetic dev UI renderer keeps safety boundaries visible", () => {
   const html = renderSyntheticDevUiHtml(mockUiState);
 
@@ -164,6 +378,7 @@ test("synthetic dev UI renderer keeps safety boundaries visible", () => {
     "Confirmation review",
     "Dry-run action",
     "Audit timeline",
+    "UI intent log",
   ]) {
     assert.match(html, new RegExp(section, "i"));
   }
@@ -178,6 +393,12 @@ test("synthetic dev UI renderer keeps safety boundaries visible", () => {
     "Pause intent only",
     "Receipt preview",
     "requires confirmation",
+    "intent only",
+    "no adapter calls",
+    "Creates confirmation receipts</dt><dd>false</dd>",
+    "Creates confirmation receipt: false",
+    "Action executed: false",
+    "Adapter called: false",
   ]) {
     assert.match(html, new RegExp(requiredText, "i"));
   }
@@ -186,4 +407,368 @@ test("synthetic dev UI renderer keeps safety boundaries visible", () => {
   assert.match(html, /Performed effects<\/dt><dd>0<\/dd>/i);
   assert.match(html, /disabled synthetic controls/i);
   assert.doesNotMatch(html, /<script/i);
+});
+
+test("checked-in local synthetic HTML stays inert and explicit", async () => {
+  const html = await readFile(
+    new URL("../../../examples/local-synthetic-dev-ui/index.html", import.meta.url),
+    "utf8",
+  );
+
+  assert.doesNotMatch(html, /<script\b/i);
+
+  for (const requiredText of [
+    "no real sensing",
+    "no real action execution",
+    "approval does not execute",
+  ]) {
+    assert.match(html, new RegExp(requiredText, "i"));
+  }
+});
+
+test("dev UI state machine exposes every permission lifecycle scenario", () => {
+  assert.deepEqual(
+    defaultDevUiScenarios.map((scenario) => scenario.permission.state),
+    [
+      "requested",
+      "granted",
+      "granted",
+      "granted",
+      "denied",
+      "revoked",
+      "expired",
+    ],
+  );
+
+  for (const lifecycleState of [
+    "requested",
+    "granted",
+    "denied",
+    "revoked",
+    "expired",
+  ]) {
+    assert.ok(
+      defaultDevUiScenarios.some(
+        (scenario) => scenario.permission.state === lifecycleState,
+      ),
+      lifecycleState,
+    );
+  }
+
+  for (const scenario of defaultDevUiScenarios) {
+    assert.equal(scenario.permission.approvalDoesNotExecute, true);
+    assert.equal(
+      scenario.confirmationReview.uiState,
+      policyOutcomeToUiState(scenario.confirmationReview.state),
+    );
+    assert.equal(scenario.confirmationReview.approvalDoesNotExecute, true);
+    assert.equal(scenario.confirmationReview.wouldExecute, false);
+    assert.deepEqual(scenario.confirmationReview.performedEffects, []);
+    assert.equal(scenario.confirmationReview.confirmationReceiptIssued, false);
+    assert.equal(scenario.confirmationReview.receiptId, null);
+  }
+});
+
+test("dev UI permission approve intent grants locally without execution", () => {
+  const initial = createDevUiStateMachineState({ now: stateMachineNow });
+  const next = applyDevUiIntent(
+    initial,
+    {
+      type: "approve",
+      target: "permission",
+      permissionId: initial.permission.id,
+    },
+    { occurredAt: stateMachineLater },
+  );
+
+  assert.equal(next.permission.state, "granted");
+  assert.equal(next.permission.grantedAt, stateMachineLater);
+  assert.equal(next.audit.at(-1)?.intentType, "approve");
+  assert.equal(next.audit.at(-1)?.outcome, "local_state_updated");
+  assertNoDevUiExecution(next);
+});
+
+test("dev UI permission deny intent blocks locally without execution", () => {
+  const initial = createDevUiStateMachineState({ now: stateMachineNow });
+  const next = applyDevUiIntent(
+    initial,
+    {
+      type: "deny",
+      target: "permission",
+      permissionId: initial.permission.id,
+    },
+    { occurredAt: stateMachineLater },
+  );
+
+  assert.equal(next.permission.state, "denied");
+  assert.equal(next.permission.deniedAt, stateMachineLater);
+  assert.equal(next.localMode, "blocked");
+  assert.equal(next.confirmationReview.state, "blocked");
+  assert.equal(next.confirmationReview.blockedReason, "permission_denied");
+  assert.equal(next.audit.at(-1)?.intentType, "deny");
+  assertNoDevUiExecution(next);
+});
+
+test("dev UI permission revoke intent revokes a granted scenario locally", () => {
+  const initial = createDevUiStateMachineState({
+    now: stateMachineNow,
+    selectedScenarioId: "allowed",
+  });
+  const next = applyDevUiIntent(
+    initial,
+    {
+      type: "revoke",
+      target: "permission",
+      permissionId: initial.permission.id,
+    },
+    { occurredAt: stateMachineLater },
+  );
+
+  assert.equal(initial.permission.state, "granted");
+  assert.equal(next.permission.state, "revoked");
+  assert.equal(next.permission.revokedAt, stateMachineLater);
+  assert.equal(next.localMode, "blocked");
+  assert.equal(next.confirmationReview.state, "blocked");
+  assert.equal(next.confirmationReview.blockedReason, "permission_revoked");
+  assert.equal(next.audit.at(-1)?.intentType, "revoke");
+  assertNoDevUiExecution(next);
+});
+
+test("dev UI confirmation approve intent records no receipt and no action", () => {
+  const initial = createDevUiStateMachineState({
+    now: stateMachineNow,
+    selectedScenarioId: "requires-confirmation",
+  });
+  const next = applyDevUiIntent(
+    initial,
+    {
+      type: "approve",
+      target: "confirmation",
+      reviewId: initial.confirmationReview.id,
+    },
+    { occurredAt: stateMachineLater },
+  );
+
+  assert.equal(next.confirmationReview.state, "requires_confirmation");
+  assert.equal(
+    next.confirmationReview.localDecision,
+    "approved_intent_recorded",
+  );
+  assert.equal(next.confirmationReview.lastIntentAt, stateMachineLater);
+  assert.equal(next.audit.at(-1)?.intentType, "approve");
+  assertNoDevUiExecution(next);
+});
+
+test("dev UI confirmation deny and revoke intents block locally", () => {
+  const initial = createDevUiStateMachineState({
+    now: stateMachineNow,
+    selectedScenarioId: "requires-confirmation",
+  });
+  const denied = applyDevUiIntent(
+    initial,
+    {
+      type: "deny",
+      target: "confirmation",
+      reviewId: initial.confirmationReview.id,
+    },
+    { occurredAt: stateMachineLater },
+  );
+  const revoked = applyDevUiIntent(
+    initial,
+    {
+      type: "revoke",
+      target: "confirmation",
+      reviewId: initial.confirmationReview.id,
+    },
+    { occurredAt: stateMachineLater },
+  );
+
+  assert.equal(denied.localMode, "blocked");
+  assert.equal(denied.confirmationReview.state, "blocked");
+  assert.equal(
+    denied.confirmationReview.localDecision,
+    "denied_intent_recorded",
+  );
+  assert.equal(denied.confirmationReview.blockedReason, "confirmation_denied");
+  assert.equal(denied.audit.at(-1)?.intentType, "deny");
+  assertNoDevUiExecution(denied);
+
+  assert.equal(revoked.localMode, "blocked");
+  assert.equal(revoked.confirmationReview.state, "blocked");
+  assert.equal(
+    revoked.confirmationReview.localDecision,
+    "revoked_intent_recorded",
+  );
+  assert.equal(
+    revoked.confirmationReview.blockedReason,
+    "confirmation_revoked",
+  );
+  assert.equal(revoked.audit.at(-1)?.intentType, "revoke");
+  assertNoDevUiExecution(revoked);
+});
+
+test("dev UI pause and resume intents update only local mode", () => {
+  const initial = createDevUiStateMachineState({
+    now: stateMachineNow,
+    selectedScenarioId: "allowed",
+  });
+  const paused = applyDevUiIntent(
+    initial,
+    { type: "pause", reason: "test_pause" },
+    { occurredAt: stateMachineLater },
+  );
+  const resumed = applyDevUiIntent(
+    paused,
+    { type: "resume" },
+    { occurredAt: "2026-06-04T00:02:00.000Z" },
+  );
+
+  assert.equal(paused.localMode, "paused");
+  assert.equal(paused.audit.at(-1)?.intentType, "pause");
+  assert.equal(paused.audit.at(-1)?.reason, "test_pause");
+  assertNoDevUiExecution(paused);
+
+  assert.equal(resumed.localMode, "active");
+  assert.equal(resumed.audit.at(-1)?.intentType, "resume");
+  assertNoDevUiExecution(resumed);
+});
+
+test("dev UI select scenario intent switches lifecycle and review states", () => {
+  const initial = createDevUiStateMachineState({ now: stateMachineNow });
+  const selected = applyDevUiIntent(
+    initial,
+    { type: "select_scenario", scenarioId: "permission-expired" },
+    { occurredAt: stateMachineLater },
+  );
+
+  assert.equal(selected.selectedScenarioId, "permission-expired");
+  assert.equal(selected.permission.state, "expired");
+  assert.equal(selected.confirmationReview.state, "blocked");
+  assert.equal(selected.confirmationReview.uiState, "blocked_by_policy");
+  assert.equal(selected.localMode, "blocked");
+  assert.equal(selected.audit.at(-1)?.intentType, "select_scenario");
+  assertNoDevUiExecution(selected);
+});
+
+test("dev UI state machine fails closed on blocked and malformed intents", () => {
+  const blocked = createDevUiStateMachineState({
+    now: stateMachineNow,
+    selectedScenarioId: "blocked",
+  });
+  const attemptedApproval = applyDevUiIntent(
+    blocked,
+    {
+      type: "approve",
+      target: "confirmation",
+      reviewId: blocked.confirmationReview.id,
+    },
+    { occurredAt: stateMachineLater },
+  );
+  const malformed = applyDevUiIntent(
+    blocked,
+    { type: "approve", reviewId: blocked.confirmationReview.id },
+    { occurredAt: stateMachineLater },
+  );
+  const wrongScenario = applyDevUiIntent(
+    blocked,
+    { type: "select_scenario", scenarioId: "does-not-exist" },
+    { occurredAt: stateMachineLater },
+  );
+  const revokedAgain = applyDevUiIntent(
+    createDevUiStateMachineState({
+      now: stateMachineNow,
+      selectedScenarioId: "permission-revoked",
+    }),
+    {
+      type: "revoke",
+      target: "permission",
+      permissionId: blocked.permission.id,
+    },
+    { occurredAt: stateMachineLater },
+  );
+
+  for (const state of [
+    attemptedApproval,
+    malformed,
+    wrongScenario,
+    revokedAgain,
+  ]) {
+    assert.equal(state.localMode, "blocked");
+    assert.equal(state.confirmationReview.state, "blocked");
+    assert.equal(state.audit.at(-1)?.outcome, "blocked");
+    assertNoDevUiExecution(state);
+  }
+
+  assert.equal(
+    attemptedApproval.confirmationReview.blockedReason,
+    "synthetic_policy_blocked",
+  );
+  assert.equal(malformed.audit.at(-1)?.intentType, "invalid_intent");
+  assert.equal(wrongScenario.audit.at(-1)?.reason, "scenario_id_mismatch");
+  assert.equal(
+    revokedAgain.audit.at(-1)?.reason,
+    "permission_not_granted:revoked",
+  );
+});
+
+function assertNoDevUiExecution(state) {
+  assert.equal(state.approvalDoesNotExecute, true);
+  assert.equal(state.wouldExecute, false);
+  assert.deepEqual(state.performedEffects, []);
+  assert.equal(state.confirmationReceiptIssued, false);
+  assert.equal(state.receiptId, null);
+  assert.equal(state.confirmationReview.approvalDoesNotExecute, true);
+  assert.equal(state.confirmationReview.wouldExecute, false);
+  assert.deepEqual(state.confirmationReview.performedEffects, []);
+  assert.equal(state.confirmationReview.confirmationReceiptIssued, false);
+  assert.equal(state.confirmationReview.receiptId, null);
+  for (const auditItem of state.audit) {
+    assert.equal(auditItem.approvalDoesNotExecute, true);
+    assert.equal(auditItem.wouldExecute, false);
+    assert.equal(auditItem.sensitiveDetailsRedacted, true);
+  }
+}
+
+test("interactive dev UI shell exposes local-only controls", () => {
+  const html = renderInteractiveDevUiShellHtml(mockUiState);
+
+  for (const section of [
+    "Safety boundary",
+    "Permission lifecycle",
+    "Confirmation reviews",
+    "Policy decision",
+    "Dry-run action",
+    "Audit timeline",
+  ]) {
+    assert.match(html, new RegExp(section, "i"));
+  }
+
+  for (const requiredText of [
+    "no real sensing",
+    "no real adapter I/O",
+    "no real action execution",
+    "approval does not execute",
+    "local-only intent records",
+    "permission_response_submitted",
+    "approve_confirmation_requested",
+    "revoke_permission_requested",
+    "Would execute</dt><dd>false</dd>",
+    "Performed effects</dt><dd data-dry-run-effects>0</dd>",
+  ]) {
+    assert.match(html, new RegExp(requiredText, "i"));
+  }
+
+  for (const forbiddenApi of [
+    "fetch(",
+    "XMLHttpRequest",
+    "sendBeacon",
+    "localStorage",
+    "sessionStorage",
+    "indexedDB",
+    "getUserMedia",
+    "getDisplayMedia",
+    "WebSocket",
+  ]) {
+    assert.doesNotMatch(html, new RegExp(forbiddenApi.replace(/[()]/g, "\\$&")));
+  }
 });

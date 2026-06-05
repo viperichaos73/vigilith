@@ -1,4 +1,17 @@
 export {
+  createSyntheticScenarioBrowserModel,
+  createSyntheticScenarioBrowserModelFromSummaries,
+  syntheticScenarioBrowserOrder,
+} from "./synthetic-scenario-browser.ts";
+export type {
+  SyntheticScenarioBrowserConfirmationReviewSummary,
+  SyntheticScenarioBrowserGrantSummary,
+  SyntheticScenarioBrowserGroup,
+  SyntheticScenarioBrowserInput,
+  SyntheticScenarioBrowserModel,
+  SyntheticScenarioBrowserScenarioSummary,
+} from "./synthetic-scenario-browser.ts";
+export {
   createSyntheticE2eActionEvaluation,
   createSyntheticE2eActionGrant,
   createSyntheticE2eActionProposal,

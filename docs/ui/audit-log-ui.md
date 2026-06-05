@@ -28,6 +28,31 @@ context.
 - Visible indication that sensitive details were redacted
 - Omission explanation when context was intentionally excluded
 
+## UI Intent Log
+
+The UI intent log is a framework-neutral audit model for visible UI choices,
+including approve, deny, revoke, pause, resume, and development
+select-scenario intents. It records intent only; it is not a confirmation
+receipt store, action executor, adapter bridge, or permission authority.
+
+Every intent log item must include:
+
+- `occurredAt`
+- `intentType`
+- non-empty stable `relatedIds`
+- minimized `summary`
+- `sensitiveDetailsRedacted: true`
+
+Approval intent entries must also state `approvalDoesNotExecute: true` and
+`wouldExecuteAction: false`. Recording approval must not create a real
+confirmation receipt, execute an action, or call an adapter. Future execution
+still requires a fresh policy evaluation and the appropriate confirmation
+receipt issued by the owning confirmation system.
+
+Revoke, pause, and resume entries must remain visible in the intent log as UI
+intents until the owning permission system or runtime confirms that the actual
+permission or runtime state changed.
+
 ## Safety Boundary
 
 Audit summaries must not contain raw screen content, messages, audio,

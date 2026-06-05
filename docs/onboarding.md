@@ -54,8 +54,10 @@ Implemented app, service, adapter, and example areas:
   manifests for future third-party integrations. They do not connect to
   external systems.
 - `examples/*` demonstrates the current contracts with synthetic data,
-  including synthetic e2e runner outputs and a generated local static HTML UI
-  fixture.
+  including synthetic e2e runner outputs, a generated local static HTML UI
+  fixture, a local interactive dev UI shell, and a scenario browser model. See
+  [dev/interactive-dev-ui.md](dev/interactive-dev-ui.md) for the safety
+  boundary and local opening instructions.
 
 ## What Is Not Implemented
 
@@ -139,14 +141,25 @@ mock permission grant
  -> UI and audit model
 ```
 
-There are three closely related synthetic walkthroughs:
+There are five closely related synthetic walkthroughs:
 
 - `packages/integration-contract` verifies cross-package assembly into a UI
   state model and exposes the reusable runner.
+- `examples/synthetic-scenario-browser` exposes ordered browser-ready scenario
+  rows for allowed, requires-confirmation, blocked, revoked, expired, and
+  unknown/unclassified outcomes.
 - `examples/local-synthetic-dev-ui` renders that runner output to a generated
   static HTML fixture with no scripts or runtime capability.
+- `examples/local-interactive-dev-ui-shell` renders the same state as a local
+  static shell whose inline script only updates in-page demo state and local
+  intent records.
 - `apps/desktop` verifies the desktop placeholder state, disclosure, consent
   panel, audit timeline, policy decision, and dry-run action model.
+
+The development UI boundary is documented in
+[dev/interactive-dev-ui.md](dev/interactive-dev-ui.md). It covers the static
+fixture, local interactive shell, scenario browser, and intent-only safety
+expectations.
 
 The synthetic flow uses fixture data only. It does not read a real screen,
 microphone, camera, message, token balance, device state, account, desktop
@@ -215,6 +228,9 @@ inside provider-specific code.
   omission explanations.
 - [dev/local-development.md](dev/local-development.md): local commands and
   safety defaults while developing.
+- [dev/interactive-dev-ui.md](dev/interactive-dev-ui.md): development-only UI
+  purpose, local static and interactive fixtures, scenario browser, intent log,
+  and non-execution boundary.
 - [integrations/README.md](integrations/README.md): adapter boundaries and
   requirements before real integration.
 - [third-party-license-audit.md](third-party-license-audit.md): reviewed

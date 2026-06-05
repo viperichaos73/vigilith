@@ -1,9 +1,44 @@
 export { mockUiState } from "./mock-state.ts";
+export {
+  createUiIntentLog,
+  createUiIntentLogItem,
+  intentLogTypeForUiIntent,
+  recordUiIntent,
+  relatedIdsForUiIntent,
+} from "./intent-log.ts";
+export { renderInteractiveDevUiShellHtml } from "./interactive-shell.ts";
 export { renderSyntheticDevUiHtml } from "./static-html.ts";
+export {
+  applyDevUiIntent,
+  createDevUiStateMachineState,
+  defaultDevUiScenarios,
+} from "./dev-ui-state-machine.ts";
 export {
   policyOutcomeToAuditOutcome,
   policyOutcomeToUiState,
 } from "./view-models.ts";
+export type {
+  ApplyDevUiIntentOptions,
+  CreateDevUiStateMachineStateInput,
+  DevUiConfirmationIntent,
+  DevUiConfirmationLocalDecision,
+  DevUiConfirmationReviewStateModel,
+  DevUiIntent,
+  DevUiIntentTarget,
+  DevUiIntentType,
+  DevUiLocalMode,
+  DevUiPauseIntent,
+  DevUiPermissionIntent,
+  DevUiPermissionLifecycleModel,
+  DevUiPermissionLifecycleState,
+  DevUiResumeIntent,
+  DevUiScenarioModel,
+  DevUiSelectScenarioIntent,
+  DevUiStateMachineAuditItem,
+  DevUiStateMachineAuditOutcome,
+  DevUiStateMachineState,
+  DevUiTargetedIntent,
+} from "./dev-ui-state-machine.ts";
 export type {
   AmbientMode,
   AmbientStatusModel,
@@ -36,6 +71,12 @@ export type {
   SafetyBoundaryModel,
   PolicyOutcomeUiState,
   UiIntent,
+  UiIntentLogEvent,
+  UiIntentLogIntentType,
+  UiIntentLogItem,
+  UiIntentLogItemBase,
+  ApprovalUiIntentLogItem,
+  UiIntentLogModel,
   UiIntentSink,
   UiRiskLevel,
   UiStateModel,
