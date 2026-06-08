@@ -35,49 +35,55 @@ export const policyOutcomes = [
 
 export type PolicyOutcome = (typeof policyOutcomes)[number];
 
-export type PermissionScope =
-  | "mock_context:read"
-  | "suggestion:create"
-  | "local_draft:create"
-  | "mock_memory:update"
-  | "memory:write"
-  | "analysis:read_only"
-  | "filesystem:delete"
-  | "shell:execute"
-  | "network:send"
-  | "payment:make"
-  | "api_token:read"
-  | "api_token:use"
-  | "camera:access"
-  | "microphone:access"
-  | "screen:record"
-  | "system_settings:modify"
-  | "browser_form:auto_submit"
-  | "chat_message:auto_send"
-  | "dependency:install"
-  | "permissions:modify";
+export const permissionScopes = [
+  "mock_context:read",
+  "suggestion:create",
+  "local_draft:create",
+  "mock_memory:update",
+  "memory:write",
+  "analysis:read_only",
+  "filesystem:delete",
+  "shell:execute",
+  "network:send",
+  "payment:make",
+  "api_token:read",
+  "api_token:use",
+  "camera:access",
+  "microphone:access",
+  "screen:record",
+  "system_settings:modify",
+  "browser_form:auto_submit",
+  "chat_message:auto_send",
+  "dependency:install",
+  "permissions:modify",
+] as const;
 
-export type ActionKind =
-  | "read_authorized_mock_context"
-  | "generate_suggestion"
-  | "create_local_draft"
-  | "update_internal_mock_memory"
-  | "persist_local_memory"
-  | "run_read_only_analysis"
-  | "delete_file"
-  | "execute_shell_command"
-  | "send_over_network"
-  | "make_payment"
-  | "read_api_token"
-  | "use_api_token"
-  | "access_camera"
-  | "access_microphone"
-  | "record_screen"
-  | "modify_system_settings"
-  | "auto_submit_browser_form"
-  | "auto_send_chat_message"
-  | "install_dependency"
-  | "modify_permission_configuration";
+export type PermissionScope = (typeof permissionScopes)[number];
+
+export const actionKinds = [
+  "read_authorized_mock_context",
+  "generate_suggestion",
+  "create_local_draft",
+  "update_internal_mock_memory",
+  "persist_local_memory",
+  "run_read_only_analysis",
+  "delete_file",
+  "execute_shell_command",
+  "send_over_network",
+  "make_payment",
+  "read_api_token",
+  "use_api_token",
+  "access_camera",
+  "access_microphone",
+  "record_screen",
+  "modify_system_settings",
+  "auto_submit_browser_form",
+  "auto_send_chat_message",
+  "install_dependency",
+  "modify_permission_configuration",
+] as const;
+
+export type ActionKind = (typeof actionKinds)[number];
 
 export type ConfirmationPolicy = PolicyOutcome;
 

@@ -8,10 +8,14 @@
   "dependencies": {
     "@vigilith/action-router": "workspace:*",
     "@vigilith/actions": "workspace:*",
+    "@vigilith/capability-registry": "workspace:*",
     "@vigilith/context-engine": "workspace:*",
+    "@vigilith/core": "workspace:*",
+    "@vigilith/decision-engine": "workspace:*",
     "@vigilith/event-detector": "workspace:*",
     "@vigilith/perception": "workspace:*",
     "@vigilith/policy-engine": "workspace:*",
+    "@vigilith/task-graph-runtime": "workspace:*",
     "@vigilith/ui": "workspace:*"
   },
   "scripts": {

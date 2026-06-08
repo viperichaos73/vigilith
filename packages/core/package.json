@@ -4,5 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Shared provider-neutral Vigilith contracts",
-  "exports": "./src/index.ts"
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@vigilith/permissions": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
 }

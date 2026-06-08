@@ -7,6 +7,8 @@ Provider-neutral contracts for composing Vigilith's ambient agent loop.
 - Define context, decision, event, memory, runtime, and lifecycle boundaries.
 - Keep decisions inspectable and separate action proposals from authorization
   and execution.
+- Define an in-memory runtime audit trace contract that links planner, task,
+  action, policy, permission, and UI-intent records through stable identifiers.
 - Provide deterministic test doubles that never capture, transmit, execute, or
   retain real user data.
 - Remain free of concrete providers, sensors, policy engines, storage engines,
@@ -26,12 +28,37 @@ enforce the permissions, destinations, scopes, and retention rules applicable
 to the data they handle. The included `NoopMemoryStore` intentionally retains
 nothing.
 
+## Runtime Audit Trace
+
+`RuntimeAuditTrace` is a provider-neutral, in-memory Vigilith-native
+agent-kernel contract for stitching together the runtime reasoning chain:
+planner decision, task candidate, action proposal or dry run, policy snapshot,
+permission references, retention summary, and visible UI intents such as
+approve, deny, revoke, pause, and resume.
+
+Trace events store only stable ids, redacted summaries, canonical
+`PolicyOutcome` values from `@vigilith/permissions`, grant references,
+retention metadata, dry-run status, and `executed: false`. They cannot include
+raw screen, message, audio, video, credential, token, device-state, or
+full-prompt content. Approval UI intents must explicitly record
+`approvalDoesNotExecute: true`, `wouldExecuteAction: false`,
+`createsConfirmationReceipt: false`, and `adapterCalled: false`.
+
+Use `createRuntimeAuditTrace`, `appendRuntimeAuditEvent`, and
+`summarizeRuntimeAuditTrace` to create immutable trace snapshots, append
+validated events, and derive an audit summary. The summary includes a
+UI-audit-timeline-compatible projection, but UI labels such as `asked` and
+`denied` are derived display outcomes only. They are rejected if supplied as
+policy outcomes.
+
 ## Data And Retention
 
 Context and proposed action inputs may contain sensitive user data. Callers
 must minimize them, attach provenance and active permission grants, avoid raw
 logging, and discard them by `expiresAt`. Core does not persist or transmit
-context, decisions, events, or memories.
+context, decisions, events, traces, or memories. Runtime audit traces are
+`in_memory_only` contract objects; a future persistent audit store would need a
+separate policy-controlled design.
 
 ## Non-Goals
 

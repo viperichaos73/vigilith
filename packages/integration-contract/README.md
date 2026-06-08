@@ -5,6 +5,9 @@ integration branch.
 
 The package composes only mock and dry-run components:
 
+- planner drafts and plan-policy metadata
+- capability manifest lookup
+- dry-run task graph assembly
 - mock permission grants
 - synthetic observations
 - mock event candidates
@@ -14,8 +17,25 @@ The package composes only mock and dry-run components:
 - framework-neutral `UiStateModel` and audit models
 
 It does not read real sensors, call real desktop APIs, transmit data, persist raw
-context, or execute actions. The tests assert that every action proposal requires
-policy evaluation and that final action results keep `executed: false`.
+context, invoke a real model, integrate Hermes/OpenClaw, or execute actions.
+The tests assert that every action proposal requires policy evaluation and that
+final action results keep `executed: false`.
+
+## Synthetic Agent-Kernel Contract
+
+The package now includes a synthetic integration-level contract that walks
+through:
+
+```text
+planner draft
+ -> capability lookup
+ -> task graph dry run
+ -> runtime audit trace summary
+```
+
+The chain is still metadata-only and dry-run only. It records
+`policyEvaluationRequired: true`, `executed: false`, zero performed effects,
+and redacted summaries throughout.
 
 ## Synthetic Demo Runner
 

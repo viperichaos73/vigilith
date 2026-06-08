@@ -1,22 +1,47 @@
 export type {
   AgentDecision,
   ProposedAction,
-} from "./agent-decision.js";
-export type { AgentRuntimeConfig } from "./agent-runtime-config.js";
+} from "./agent-decision.ts";
+export type { AgentRuntimeConfig } from "./agent-runtime-config.ts";
 export type {
   AmbientAgent,
   AmbientAgentState,
-} from "./ambient-agent.js";
-export type { ContextSnapshot } from "./context-snapshot.js";
-export type { DecisionLoop } from "./decision-loop.js";
-export type { EventBus, EventHandler } from "./event-bus.js";
-export type { MemoryStore } from "./memory-store.js";
-export { MockDecisionLoop } from "./mock-decision-loop.js";
-export { NoopMemoryStore } from "./noop-memory-store.js";
+} from "./ambient-agent.ts";
+export type { ContextSnapshot } from "./context-snapshot.ts";
+export type { DecisionLoop } from "./decision-loop.ts";
+export type { EventBus, EventHandler } from "./event-bus.ts";
+export type { MemoryStore } from "./memory-store.ts";
+export { MockDecisionLoop } from "./mock-decision-loop.ts";
+export { NoopMemoryStore } from "./noop-memory-store.ts";
+export {
+  RuntimeAuditTraceError,
+  appendRuntimeAuditEvent,
+  createRuntimeAuditTrace,
+  summarizeRuntimeAuditTrace,
+} from "./runtime-audit-trace.ts";
 export type {
   Disposable,
   Identifier,
   IsoTimestamp,
   Provenance,
   Sensitivity,
-} from "./primitives.js";
+} from "./primitives.ts";
+export type {
+  RuntimeAuditEvent,
+  RuntimeAuditEventType,
+  RuntimeAuditStage,
+  RuntimeAuditTrace,
+  RuntimeAuditTraceErrorCode,
+  RuntimeAuditTraceInput,
+  RuntimeAuditTraceStorage,
+  RuntimeAuditTraceSummary,
+  RuntimeAuditTraceTimelineItem,
+  RuntimeAuditUiCategory,
+  RuntimeAuditUiIntentType,
+  RuntimeAuditUiOutcome,
+  TraceDryRunStatus,
+  TraceDryRunSummary,
+  TracePermissionReference,
+  TracePolicySnapshot,
+  TraceRetentionSummary,
+} from "./runtime-audit-trace.ts";

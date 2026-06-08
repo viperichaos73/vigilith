@@ -6,10 +6,12 @@ useful, decides whether intervention is justified, and routes actions through a
 permission-aware policy layer.
 
 This repository currently contains provider-neutral contracts, deterministic
-mocks, dry-run action routing, reusable synthetic e2e state, generated local
-synthetic dev UI fixtures, and tests for the safety boundary. It does not yet
-capture screens, record audio or video, connect accounts, persist sensitive
-context, invoke models, or execute real-world actions.
+mocks, Vigilith-native planner drafts, capability manifests, dry-run task
+graphs, in-memory runtime audit traces, reusable synthetic e2e state,
+generated local synthetic dev UI fixtures, and tests for the safety boundary.
+It is not a Hermes/OpenClaw integration, does not yet capture screens, record
+audio or video, connect accounts, persist sensitive context, invoke models, or
+execute real-world actions.
 
 ## Principles
 
@@ -26,20 +28,16 @@ context, invoke models, or execute real-world actions.
 - **Replaceable integrations:** external projects and providers live behind
   adapters rather than defining the core architecture.
 
-## Vigilith, OpenClaw, and Hermes
+## Vigilith-Native Agent Kernel
 
-Vigilith is the ambient orchestration and safety layer: it focuses on ongoing
-perception, event detection, context assembly, intervention decisions,
-permissions, and action routing.
+The current planner, capability, task-graph, and runtime-audit work is a
+Vigilith-native agent-kernel contract. It is not a Hermes/OpenClaw runtime
+integration, does not call a real model, and does not execute an action.
 
-OpenClaw and Hermes are treated as optional external agent runtimes that
-Vigilith may ask to plan or execute a task. They are not copied into this
-repository and are not required by the core. Their exact capabilities can
-evolve independently because Vigilith communicates with them through adapters.
-
-In short: Vigilith decides **when help is appropriate and what is permitted**;
-an integrated runtime such as OpenClaw or Hermes may help decide **how an
-approved task is carried out**.
+OpenClaw, Hermes, and similar runtimes remain optional future adapter targets
+that would live behind explicit provider boundaries. They are not copied into
+this repository, are not required by the core contracts, and are not part of
+the synthetic agent-kernel flow exercised by the current tests.
 
 All third-party names are used only to describe compatibility. Vigilith's
 adapters are unofficial, are not endorsed by upstream projects, and do not use
@@ -61,15 +59,17 @@ their logos or brand assets.
 Implemented today:
 
 - Provider-neutral TypeScript package contracts for perception, event
-  detection, context assembly, decision suggestions, permissions, policy
-  evaluation, scoped memory, action proposals, dry-run routing, UI state, and
+  detection, context assembly, intervention decisions, planner drafts,
+  permissions, provider-neutral capability manifests, dry-run task graphs,
+  runtime audit traces, action proposals, dry-run routing, UI state, and
   synthetic integration state.
 - A reusable synthetic e2e runner in `packages/integration-contract` that
   returns typed `UiStateModel` or the full synthetic demo result.
 - A dependency-free dev preview runner, `pnpm dev:preview`, that binds only to
   `127.0.0.1` and serves the checked-in local interactive dev UI shell.
 - Deterministic tests for policy outcomes, confirmation handling, context
-  minimization, perception filtering, action routing, adapter manifests, UI
+  minimization, perception filtering, capability manifest lookup, task-graph
+  dry runs, runtime audit trace safety, action routing, adapter manifests, UI
   models, desktop placeholders, and the synthetic end-to-end flow.
 - Mock-only `services/` and `adapters/` packages that expose explicit
   contracts without connecting to real sensors, accounts, tools, or external
@@ -91,8 +91,9 @@ Not implemented yet:
   shell commands, system changes, device control, or third-party agent runtime
   execution.
 - A production desktop runtime, permission grant lifecycle, or confirmation UI.
-- Real capability adapters for Screenpipe, ActivityWatch, MCP, Home Assistant,
-  Node-RED, OpenClaw, Hermes, Open Interpreter, or similar systems.
+- Real capability adapters or runtime integrations for Screenpipe,
+  ActivityWatch, MCP, Home Assistant, Node-RED, OpenClaw, Hermes, Open
+  Interpreter, or similar systems.
 
 ## Getting Started
 
@@ -161,10 +162,13 @@ contributing with an AI coding agent.
 The synthetic end-to-end flow is a contract walkthrough, not a product
 capability demo. It links a mock permission grant, synthetic observation, event
 candidate, minimized context snapshot, action proposal, policy evaluation,
-dry-run action result, and UI/audit model. It proves that the pieces can
-compose while preserving the current safety boundary: fixture-only data, no raw
-sensitive content, no persistence or transmission, and zero performed effects.
-The local synthetic UI and local interactive dev UI shell are documented in
+dry-run action result, and UI/audit model. The agent-kernel integration
+contracts extend that same synthetic boundary through planner draft, capability
+lookup, task-graph dry run, and runtime audit trace summary. They prove that
+the pieces can compose while preserving the current safety boundary:
+fixture-only data, no raw sensitive content, no model invocation, no adapter
+I/O, no persistence or transmission, and zero performed effects. The local
+synthetic UI and local interactive dev UI shell are documented in
 [docs/dev/interactive-dev-ui.md](docs/dev/interactive-dev-ui.md).
 
 Real sensing and action execution are intentionally absent because Vigilith's

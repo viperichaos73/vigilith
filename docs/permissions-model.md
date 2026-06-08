@@ -57,6 +57,23 @@ policy rules, confirmation requests, and confirmation receipts:
 untrusted classification and must fail closed through validation, the policy
 engine, or the action router safety floor.
 
+The same package exports the public vocabulary arrays and helper contracts used
+by planner, capability, task-graph, and audit code:
+
+- `permissionScopes`
+- `actionKinds`
+- `riskLevels`, `dataSensitivities`, `dataBoundaries`,
+  `permissionRetentions`, `policyOutcomes`, and `actionImpacts`
+- `dataSensitivityRank` and `permissionRetentionRank`
+- `defaultPermissionPolicy`
+- `classifyActionRisk()`
+- `isWithinSensitivityCeiling()`
+- `isWithinRetentionBoundary()`
+- `requiresMandatoryConfirmation()`
+
+These helpers are metadata only. They do not authorize execution, invoke a
+model, call an adapter, or perform an action.
+
 ## Action Outcomes
 
 The policy engine returns one of three outcomes:
@@ -130,6 +147,64 @@ Mock-only adapter manifests declare `mock_only`, `dry_run_only`,
 `policyRequired`, and no bypass. Unknown, unclassified, stale, insufficiently
 scoped, retention-mismatched, high-risk, external, destructive, financial,
 credential, and privacy-sensitive proposals cannot auto-execute.
+
+## Planner And Task Graph Contracts
+
+`@vigilith/decision-engine` records `PlanPolicyRequirement` values with the
+same shared scope, purpose, risk, sensitivity, data boundary, retention,
+impact, and required-outcome vocabulary. `@vigilith/task-graph-runtime` carries
+that metadata on each node so task-graph dry runs keep the planner policy floor
+visible without authorizing execution.
+
+Task nodes remain dry-run only. Even when planner output is `allowed`, the task
+graph still routes through `@vigilith/policy-engine` immediately before any
+future execution path could exist.
+
+## Capability Manifests
+
+`@vigilith/capability-registry` records provider-neutral capability
+declarations before an action is proposed or routed. A manifest is metadata,
+not authority to sense or act. It must explicitly declare permission scope,
+purpose, risk floor, sensitivity, data boundary, retention, impacts,
+`policyRequired: true`, and `bypassAllowed: false`.
+
+Capability lookup fails closed for unknown, missing, malformed, duplicate, or
+unregistered manifests. Fail-closed lookup results are blocked, use the
+critical safety floor, require policy evaluation, forbid bypass, require
+confirmation, and do not authorize execution. High-risk, critical, financial,
+external-communication, destructive, and privacy-sensitive capability
+manifests are malformed unless they explicitly require confirmation.
+Manifests are also malformed if they understate the provider-neutral action
+policy: the risk floor cannot be lower than the action kind's default risk,
+the permission scope must match the action kind's default scope, and
+sensitivity, data boundary, and retention must stay within the default policy
+boundary for that action kind.
+
+Provider-specific code, endpoints, credentials, tool schemas, adapter I/O,
+sensor access, filesystem access, network calls, and execution handles do not
+belong in the registry. They remain in adapters, services, or application
+composition and still require a current policy-engine decision immediately
+before any downstream execution path.
+
+## Runtime Audit Trace
+
+`@vigilith/core` defines `RuntimeAuditTrace` as an in-memory contract layer for
+linking planner, task, action, policy, permission, retention, dry-run, and UI
+intent records. It does not persist audit data, call adapters, create
+confirmation receipts, or execute actions.
+
+Each runtime trace event may store only stable identifiers, redacted summaries,
+canonical `PolicyOutcome` values, permission grant references, retention
+metadata, dry-run status, and `executed: false`. It must not store raw screen,
+message, audio, video, credential, token, device-state, token-balance, or
+full-prompt content. Malformed events, unredacted summaries, raw sensitive
+markers, UI audit labels submitted as policy outcomes, and any event claiming
+execution fail closed.
+
+Trace summaries can derive entries compatible with the UI audit timeline, but
+presentation labels such as `asked`, `denied`, and `dry_run` remain display
+outcomes. They do not replace the authorization vocabulary
+`blocked`, `requires_confirmation`, and `allowed`.
 
 ## Confirmation UI
 

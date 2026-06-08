@@ -1,0 +1,14 @@
+{
+  "name": "@vigilith/capability-registry",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Provider-neutral capability manifest registry",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@vigilith/permissions": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

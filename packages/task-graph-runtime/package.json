@@ -1,0 +1,19 @@
+{
+  "name": "@vigilith/task-graph-runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Provider-neutral dry-run task graph contracts",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@vigilith/action-router": "workspace:*",
+    "@vigilith/actions": "workspace:*",
+    "@vigilith/capability-registry": "workspace:*",
+    "@vigilith/decision-engine": "workspace:*",
+    "@vigilith/permissions": "workspace:*",
+    "@vigilith/policy-engine": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

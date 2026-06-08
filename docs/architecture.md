@@ -12,12 +12,21 @@ services + adapters
    perception -> event-detector -> context-engine -> decision-engine
                                                      |
                                                      v
+                                           capability-registry
+                                                     |
+                                                     v
+                                           task-graph-runtime
+                                                     |
+                                                     v
                                                 policy-engine
                                                      |
                         blocked / requires_confirmation / allowed
                                                      |
                                                      v
                                           dry-run action-router
+                                                     |
+                                                     v
+                                    core runtime-audit-trace summary
 ```
 
 The desktop app will host user-visible consent, status, confirmation, and
@@ -41,6 +50,10 @@ Audit UI may display policy outcomes with friendlier timeline labels such as
 `blocked`, `requires_confirmation`, and `allowed`. Presentation labels are not
 authorization outcomes.
 
+The current planner, capability, task-graph, and audit packages form a
+Vigilith-native agent-kernel contract. They are not a Hermes/OpenClaw
+integration, do not invoke a real model, and do not execute actions.
+
 ## Boundaries
 
 - `packages/core` contains shared provider-neutral contracts.
@@ -49,7 +62,15 @@ authorization outcomes.
 - `packages/event-detector` detects meaningful changes or situations.
 - `packages/context-engine` assembles relevant, minimized context snapshots
   from summaries and metadata only.
-- `packages/decision-engine` proposes whether and how to intervene.
+- `packages/decision-engine` proposes whether and how to intervene and records
+  plan-only drafts with explicit policy requirements.
+- `packages/capability-registry` stores provider-neutral capability manifests
+  that declare permission scope, purpose, risk floor, sensitivity, data
+  boundary, retention, impacts, and policy requirements. It does not execute
+  capabilities or store provider-specific runtime details.
+- `packages/task-graph-runtime` turns planner output into auditable dry-run
+  task graphs, validates declared capabilities and planner policy metadata, and
+  keeps every node unexecuted with zero performed effects.
 - `packages/policy-engine` is the mandatory authorization boundary.
 - `packages/memory` stores and retrieves scoped, retention-aware memories.
 - `packages/actions` defines provider-neutral action proposals, mock-only
@@ -57,6 +78,9 @@ authorization outcomes.
 - `packages/action-router` maps proposals through a policy gate and records
   dry-run results. It never performs real actions and preserves
   `executed: false`.
+- `packages/core` contains shared provider-neutral contracts, including the
+  runtime audit trace summary model that stitches planner, task, action,
+  policy, permission, and UI-intent records together.
 - `packages/ui` defines framework-neutral interaction models.
 - `apps/desktop` composes UI state with a desktop runtime boundary model. It
   has no Electron/Tauri integration, no OS API integration, no real sensing,
@@ -74,9 +98,13 @@ mock permission grant
  -> synthetic observation
  -> event candidate
  -> minimized context snapshot
+ -> planner draft
+ -> capability lookup
+ -> task graph dry run
  -> action proposal
  -> policy evaluation
  -> dry-run action result
+ -> runtime audit trace summary
  -> UI/audit model
 ```
 
@@ -116,11 +144,13 @@ integrations implement contracts exposed by provider-neutral packages.
 ## Current State
 
 Implemented today: provider-neutral contracts, deterministic mocks, policy
-evaluation, confirmation request/receipt checks, dry-run action routing,
-synthetic UI/audit models, a reusable synthetic e2e runner, a generated local
-synthetic dev UI fixture, a local interactive dev UI shell, a scenario browser
-model, a desktop placeholder shell, explicit desktop runtime boundary
-contracts, mock-only adapter manifests, and synthetic examples.
+evaluation, confirmation request/receipt checks, planner drafts, fail-closed
+capability manifest lookup, dry-run task-graph planning and dependency gating,
+dry-run action routing, runtime audit traces, synthetic UI/audit models, a
+reusable synthetic e2e runner, a generated local synthetic dev UI fixture, a
+local interactive dev UI shell, a scenario browser model, a desktop placeholder
+shell, explicit desktop runtime boundary contracts, mock-only adapter
+manifests, and synthetic examples.
 
 Not implemented today: real observation, account connection, storage of
 sensitive context, model invocation, external I/O, production desktop

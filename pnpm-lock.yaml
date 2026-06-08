@@ -73,11 +73,25 @@ importers:
 
   packages/actions: {}
 
+  packages/capability-registry:
+    dependencies:
+      '@vigilith/permissions':
+        specifier: workspace:*
+        version: link:../permissions
+
   packages/context-engine: {}
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      '@vigilith/permissions':
+        specifier: workspace:*
+        version: link:../permissions
 
-  packages/decision-engine: {}
+  packages/decision-engine:
+    dependencies:
+      '@vigilith/permissions':
+        specifier: workspace:*
+        version: link:../permissions
 
   packages/event-detector: {}
 
@@ -89,9 +103,18 @@ importers:
       '@vigilith/actions':
         specifier: workspace:*
         version: link:../actions
+      '@vigilith/capability-registry':
+        specifier: workspace:*
+        version: link:../capability-registry
       '@vigilith/context-engine':
         specifier: workspace:*
         version: link:../context-engine
+      '@vigilith/core':
+        specifier: workspace:*
+        version: link:../core
+      '@vigilith/decision-engine':
+        specifier: workspace:*
+        version: link:../decision-engine
       '@vigilith/event-detector':
         specifier: workspace:*
         version: link:../event-detector
@@ -101,6 +124,9 @@ importers:
       '@vigilith/policy-engine':
         specifier: workspace:*
         version: link:../policy-engine
+      '@vigilith/task-graph-runtime':
+        specifier: workspace:*
+        version: link:../task-graph-runtime
       '@vigilith/ui':
         specifier: workspace:*
         version: link:../ui
@@ -118,6 +144,27 @@ importers:
         version: link:../permissions
 
   packages/shared: {}
+
+  packages/task-graph-runtime:
+    dependencies:
+      '@vigilith/action-router':
+        specifier: workspace:*
+        version: link:../action-router
+      '@vigilith/actions':
+        specifier: workspace:*
+        version: link:../actions
+      '@vigilith/capability-registry':
+        specifier: workspace:*
+        version: link:../capability-registry
+      '@vigilith/decision-engine':
+        specifier: workspace:*
+        version: link:../decision-engine
+      '@vigilith/permissions':
+        specifier: workspace:*
+        version: link:../permissions
+      '@vigilith/policy-engine':
+        specifier: workspace:*
+        version: link:../policy-engine
 
   packages/ui: {}
 

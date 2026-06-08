@@ -68,3 +68,23 @@ effects.
 
 The current mock audit log contains synthetic dry-run records only and is held
 in memory.
+
+## Runtime Trace Projection
+
+`RuntimeAuditTrace` in `@vigilith/core` can be summarized into
+audit-timeline-compatible items for UI display. The projection should use
+stable trace/event/permission/action ids, redacted summaries, canonical policy
+snapshots, retention summaries, and dry-run status to explain the chain from
+planner to task to action to visible UI intent.
+
+The projection must keep authorization vocabulary and presentation vocabulary
+separate. `TracePolicySnapshot.outcome` remains one of `blocked`,
+`requires_confirmation`, or `allowed`; UI timeline labels such as `asked`,
+`denied`, and `dry_run` are derived display outcomes only and must not be fed
+back into policy or execution decisions.
+
+Approval, revoke, and pause trace events are still intent records. Approval
+events must show `approvalDoesNotExecute: true`, `wouldExecuteAction: false`,
+and zero performed effects. Revoke and pause events remain visible even when
+the owning permission or runtime system has not yet confirmed the actual state
+change.
