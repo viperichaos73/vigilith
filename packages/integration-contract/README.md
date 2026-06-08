@@ -37,6 +37,35 @@ The chain is still metadata-only and dry-run only. It records
 `policyEvaluationRequired: true`, `executed: false`, zero performed effects,
 and redacted summaries throughout.
 
+`runSyntheticAgentKernel()` exposes that chain as a reusable typed runner.
+`runSyntheticAgentKernelSummary()` returns a compact typed summary for examples,
+smoke checks, and docs.
+
+Inputs:
+
+- `createdAt`, `evaluatedAt`, `plannedAt`, `recordedAt`: optional deterministic
+  ISO timestamps for planner, task-graph, and audit events.
+
+Outputs:
+
+- full `SyntheticAgentKernelResult` with the planner draft, plan decision,
+  capability lookup, permission grant, task graph plan/result, runtime audit
+  trace, runtime audit summary, route result, invocation counters, and safety
+  boundary.
+- compact `SyntheticAgentKernelSummary` with policy outcome, task-graph dry-run
+  status, `executed: false`, `performedEffects: 0`,
+  `policyEvaluationRequired: true`, raw-sensitive-content flag, audit counts,
+  and zero invocation counts for model, adapter, runtime, and executor paths.
+
+Safety boundary:
+
+- planner output remains `planOnly` with action execution disabled.
+- capability lookup remains manifest-only and provider-neutral.
+- task graph execution remains `dry_run` only with zero performed effects.
+- runtime audit trace storage remains `in_memory_only`.
+- model, adapter, runtime, and executor invocation counts remain zero.
+- raw sensitive content is not included anywhere in the runner output.
+
 ## Synthetic Demo Runner
 
 `runSyntheticE2eDemo()` is the reusable runner for dev UI and examples. By

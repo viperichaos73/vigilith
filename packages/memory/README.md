@@ -8,6 +8,8 @@ Defines scoped, purpose-limited, and retention-aware memory operations.
 - Preserve purpose, sensitivity, retention, expiration, redaction, and audit
   metadata.
 - Support user inspection, correction, and deletion.
+- Define the contract a future persistent memory implementation must satisfy
+  before any durable write is attempted.
 
 Concrete databases and embedding providers belong behind implementations.
 Memory must not become an unrestricted archive of ambient observations.
@@ -50,3 +52,36 @@ A production implementation must remain local-first and add encryption, user
 inspection and correction, policy-controlled persistence, and auditable
 retention enforcement before use. Other modules may request memory operations,
 but they may not bypass policy when retention changes privacy boundaries.
+
+## Persistent Memory Boundary
+
+`evaluatePersistentMemoryWriteBoundary(entry, boundary)` is a contract-only
+gate for future durable memory. It does not write files, open a database,
+encrypt data, create keys, rotate keys, build indexes, store embeddings, or
+wrap `InMemoryMemoryStore`.
+
+A persistent write is allowed only when all of the following are true:
+
+- The runtime state is `active`.
+- Encryption at rest is required and the key state is `available`.
+- An active grant exists for the entry scope and purpose.
+- The grant allows the entry sensitivity, `local_persistent` data boundary,
+  and `expires_at` retention.
+- The policy snapshot for `persist_local_memory` is freshly aligned with the
+  boundary and has outcome `allowed`.
+- Retention and revocation cleanup are not pending or failed.
+- The entry is unexpired, minimized, and not raw screen, message, audio,
+  video, credential, token, full-prompt, or highly sensitive content.
+
+The evaluator fails closed with a blocked decision for missing keys, locked
+keys, key rotation required, missing grants, denied grants, paused runtime,
+locked runtime, revoked grants, expired grants, expired entries, pending
+retention cleanup, pending revocation cleanup, raw sensitive content, and
+policy outcomes other than `allowed`.
+
+This boundary intentionally permits only `expires_at` durable writes. Session
+memory remains in-memory, and `do_not_store` keeps its existing discard
+behavior. A future persistent implementation must call this evaluator or a
+stricter policy-engine-backed equivalent immediately before every durable
+write, then perform real encryption and storage behind a separately reviewed
+local-first implementation.

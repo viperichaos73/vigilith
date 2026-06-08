@@ -46,6 +46,20 @@ impacts, expiration, revocability, and the fact that approval does not execute.
 Any future execution still requires a fresh policy evaluation and an execution
 path outside `packages/ui`.
 
+When a runtime owns a real confirmation step, it may pass a policy-engine
+`ConfirmationRequest` and an explicit approved UI intent to
+`DefaultConfirmationReceiptIssuer`. The approved intent must exactly match the
+request's action id, kind, scope, purpose, risk, sensitivity, data boundary,
+retention, impacts, request timestamp, and expiration. It must also state
+`approvalDoesNotExecute: true` and `wouldExecuteAction: false`.
+
+The issuer returns only a receipt for later policy reevaluation. The receipt
+must be fresh, expiring, revocable, exact to the confirmed request, and marked
+`authorizesOnlyPolicyReevaluation: true`. It must not execute the action,
+call an adapter or executor, or record performed effects. Deny, revoke, pause,
+unknown, expired, stale, malformed, mismatched, or executable-looking intents
+fail closed and produce no receipt.
+
 Blocked confirmations must not offer an executable approval path. They may
 still show denial, revocation, and pause controls so the user can understand
 and unwind state without implying that policy can be bypassed.

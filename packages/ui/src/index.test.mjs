@@ -11,7 +11,9 @@ import {
 import {
   evaluateUiIntentRuntimeBoundary,
 } from "./runtime-intent-boundary.ts";
+import { renderAgentKernelInspectorHtml } from "./agent-kernel-inspector-html.ts";
 import { renderInteractiveDevUiShellHtml } from "./interactive-shell.ts";
+import { mockAgentKernelInspectorModel } from "./mock-agent-kernel-inspector.ts";
 import { mockUiState } from "./mock-state.ts";
 import { renderSyntheticDevUiHtml } from "./static-html.ts";
 import {
@@ -32,7 +34,32 @@ const requiredDevUiSafetyCopy = [
   "no real action execution",
   "approval does not execute",
 ];
+const requiredAgentKernelInspectorSafetyCopy = [
+  "synthetic/dry-run data only",
+  "synthetic fixtures only",
+  "approval does not execute",
+  "no sensing",
+  "no adapter",
+  "no model",
+  "no execution",
+];
 const forbiddenInteractiveShellApis = [
+  ["fetch", /\bfetch\b/i],
+  ["WebSocket", /\bWebSocket\b/i],
+  ["localStorage", /\blocalStorage\b/i],
+  ["sessionStorage", /\bsessionStorage\b/i],
+  ["document.cookie", /document\s*\.\s*cookie/i],
+  ["navigator.clipboard", /navigator\s*\.\s*clipboard/i],
+  ["navigator.mediaDevices", /navigator\s*\.\s*mediaDevices/i],
+  ["navigator.storage", /navigator\s*\.\s*storage/i],
+  ["getUserMedia", /\bgetUserMedia\b/i],
+  ["getDisplayMedia", /\bgetDisplayMedia\b/i],
+  ["XMLHttpRequest", /\bXMLHttpRequest\b/i],
+  ["sendBeacon", /\bsendBeacon\b/i],
+  ["indexedDB", /\bindexedDB\b/i],
+  ["serviceWorker", /\bserviceWorker\b/i],
+];
+const forbiddenStaticHtmlApis = [
   ["fetch", /\bfetch\b/i],
   ["WebSocket", /\bWebSocket\b/i],
   ["localStorage", /\blocalStorage\b/i],
@@ -231,6 +258,115 @@ test("mock audit timeline explains every synthetic flow step", () => {
   for (const item of mockUiState.auditTimeline.items) {
     assert.ok(item.explanation.length > 0);
     assert.equal(item.sensitiveDetailsRedacted, true);
+  }
+});
+
+test("mock agent kernel inspector keeps the full chain synthetic and dry-run only", () => {
+  const model = mockAgentKernelInspectorModel;
+
+  assert.equal(model.synthetic, true);
+  assert.equal(model.source, "local_synthetic_fixture");
+  assert.equal(model.safetyBoundary.dataSource, "synthetic_fixtures_only");
+  assert.equal(model.safetyBoundary.realSensingAvailable, false);
+  assert.equal(model.safetyBoundary.realActionExecutionAvailable, false);
+  assert.equal(model.boundary.synthetic, true);
+  assert.equal(model.boundary.dryRunOnly, true);
+  assert.equal(model.boundary.realRunnerConnected, false);
+  assert.equal(model.boundary.realSensingAvailable, false);
+  assert.equal(model.boundary.modelInvocationAllowed, false);
+  assert.equal(model.boundary.adapterInvocationAllowed, false);
+  assert.equal(model.boundary.actionExecutionAllowed, false);
+  assert.equal(model.boundary.remoteTransmissionAllowed, false);
+  assert.equal(model.boundary.sensitivePersistenceAllowed, false);
+  assert.equal(model.boundary.approvalDoesNotExecute, true);
+  assert.equal(model.boundary.confirmationReceiptCreated, false);
+
+  assert.equal(model.plannerDraft.boundary.planOnly, true);
+  assert.equal(model.plannerDraft.boundary.modelInvocationAllowed, false);
+  assert.equal(model.plannerDraft.boundary.adapterInvocationAllowed, false);
+  assert.equal(model.plannerDraft.boundary.actionExecutionAllowed, false);
+  assert.equal(model.plannerDraft.riskSummary.policyEvaluationRequired, true);
+  assert.equal(
+    model.plannerDraft.steps.every(
+      (step) => step.policyEvaluationRequired === true,
+    ),
+    true,
+  );
+  assert.equal(
+    model.plannerDraft.policyRequirements.every(
+      (requirement) => requirement.policyEvaluationRequired === true,
+    ),
+    true,
+  );
+
+  for (const lookup of model.capabilityLookups) {
+    assert.equal(lookup.providerNeutral, true);
+    assert.equal(lookup.executionMode, "dry_run_only");
+    assert.equal(lookup.realExecutionAvailable, false);
+    assert.equal(lookup.policyEvaluationRequired, true);
+    assert.equal(lookup.policy.policyRequired, true);
+    assert.equal(lookup.policy.bypassAllowed, false);
+    assert.ok(lookup.constraints.includes("no-execution"));
+  }
+
+  assert.equal(model.taskGraph.executionMode, "dry_run");
+  assert.equal(model.taskGraph.policyEvaluationRequired, true);
+  assert.equal(model.taskGraph.executed, false);
+  assert.equal(model.taskGraph.performedEffects, 0);
+
+  for (const node of model.taskGraph.nodes) {
+    assert.equal(node.policyEvaluationRequired, true);
+    assert.equal(node.executed, false);
+    assert.equal(node.performedEffects, 0);
+    assert.equal(node.resultStatus, "dry_run");
+    assert.ok(node.constraints.includes("no-execution"));
+  }
+});
+
+test("mock agent kernel policy dry run and trace summary cannot imply execution", () => {
+  const result = mockAgentKernelInspectorModel.policyDryRun;
+  const trace = mockAgentKernelInspectorModel.runtimeAuditTrace;
+
+  assert.equal(result.policyOutcome, "allowed");
+  assert.equal(
+    result.policyOutcomeUiState,
+    policyOutcomeToUiState(result.policyOutcome),
+  );
+  assert.equal(result.executionMode, "dry_run");
+  assert.equal(result.policyEvaluationRequired, true);
+  assert.equal(result.approvalDoesNotExecute, true);
+  assert.equal(result.wouldExecute, false);
+  assert.equal(result.actionExecuted, false);
+  assert.equal(result.adapterCalled, false);
+  assert.equal(result.executorCalled, false);
+  assert.equal(result.confirmationReceiptCreated, false);
+  assert.deepEqual(result.performedEffects, []);
+
+  assert.equal(trace.storage, "in_memory_only");
+  assert.equal(trace.sensitiveDetailsRedacted, true);
+  assert.equal(trace.rawSensitiveContentIncluded, false);
+  assert.equal(trace.actionsExecuted, false);
+  assert.equal(trace.externalTransmission, false);
+  assert.deepEqual(trace.performedEffects, []);
+  assert.equal(trace.actionDryRunCount, 1);
+  assert.ok(trace.dryRunStatuses.includes("dry_run"));
+  assert.equal(
+    trace.timeline.every(
+      (item) =>
+        item.sensitiveDetailsRedacted === true &&
+        item.relatedIds.length > 0,
+    ),
+    true,
+  );
+
+  for (const control of Object.values(
+    mockAgentKernelInspectorModel.reviewControls,
+  )) {
+    assert.equal(control.behavior, "emit_intent_only");
+    assert.equal(control.visible, true);
+    assert.equal(control.enabled, false);
+    assert.equal(control.approvalDoesNotExecute, true);
+    assert.equal(control.wouldExecuteAction, false);
   }
 });
 
@@ -671,6 +807,49 @@ test("synthetic dev UI renderer keeps safety boundaries visible", () => {
   assert.match(html, /Performed effects<\/dt><dd>0<\/dd>/i);
   assert.match(html, /disabled synthetic controls/i);
   assertNoScript(html);
+  assertNoStaticHtmlApiBoundary(html);
+});
+
+test("agent kernel inspector renderer shows only synthetic dry-run chain", () => {
+  const html = renderAgentKernelInspectorHtml(mockAgentKernelInspectorModel);
+
+  for (const section of [
+    "Inspector boundary",
+    "Planner draft",
+    "Capability lookup",
+    "Task graph nodes",
+    "Policy/dry-run result",
+    "Runtime audit trace summary",
+    "Inspector review controls",
+  ]) {
+    assert.match(html, new RegExp(section, "i"));
+  }
+
+  for (const requiredText of [
+    "synthetic/dry-run data only",
+    "synthetic fixtures only",
+    "dry-run only",
+    "approval does not execute",
+    "no sensing",
+    "no adapter",
+    "no model",
+    "no execution",
+    "Model invocation allowed</dt><dd>false</dd>",
+    "Adapter invocation allowed</dt><dd>false</dd>",
+    "Action execution allowed</dt><dd>false</dd>",
+    "Confirmation receipt created</dt><dd>false</dd>",
+    "Would execute</dt><dd>false</dd>",
+    "Action executed</dt><dd>false</dd>",
+    "Adapter called</dt><dd>false</dd>",
+    "Executor called</dt><dd>false</dd>",
+    "Performed effects</dt><dd>0</dd>",
+  ]) {
+    assert.match(html, new RegExp(requiredText, "i"));
+  }
+
+  assertAgentKernelInspectorSafetyCopy(html);
+  assertNoScript(html);
+  assertNoStaticHtmlApiBoundary(html);
 });
 
 test("checked-in local synthetic HTML stays inert and explicit", async () => {
@@ -681,6 +860,21 @@ test("checked-in local synthetic HTML stays inert and explicit", async () => {
 
   assertNoScript(html);
   assertDevUiSafetyCopy(html);
+  assertNoStaticHtmlApiBoundary(html);
+});
+
+test("checked-in local agent kernel inspector HTML stays inert and explicit", async () => {
+  const html = await readFile(
+    new URL(
+      "../../../examples/local-agent-kernel-inspector/index.html",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+
+  assertNoScript(html);
+  assertAgentKernelInspectorSafetyCopy(html);
+  assertNoStaticHtmlApiBoundary(html);
 });
 
 test("checked-in local interactive HTML keeps script local-only", async () => {
@@ -1047,8 +1241,20 @@ function assertDevUiSafetyCopy(html) {
   }
 }
 
+function assertAgentKernelInspectorSafetyCopy(html) {
+  for (const requiredText of requiredAgentKernelInspectorSafetyCopy) {
+    assert.match(html, new RegExp(requiredText, "i"));
+  }
+}
+
 function assertNoScript(html) {
   assert.doesNotMatch(html, /<script\b/i);
+}
+
+function assertNoStaticHtmlApiBoundary(html) {
+  for (const [apiName, pattern] of forbiddenStaticHtmlApis) {
+    assert.doesNotMatch(html, pattern, apiName);
+  }
 }
 
 function assertInteractiveShellApiBoundary(html) {

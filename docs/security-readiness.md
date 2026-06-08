@@ -1,14 +1,26 @@
 # Security Readiness Checklist
 
 This checklist defines the entry conditions that must be satisfied before
-Vigilith adds real sensing, a real desktop runtime, real external adapter I/O,
-real action execution, or persistent encrypted memory.
+Vigilith adds real sensing, model invocation, a real desktop runtime, real
+external adapter I/O, persistent encrypted memory, or real action execution.
 
 Until the relevant checklist is complete, the capability must remain synthetic,
 mock-only, interface-only, or dry-run-only. Approval to add a real capability
 does not weaken the zero-prompt, consent-first product model: every real data
 flow and every proposed action must be explicit, visible, revocable,
 policy-controlled, audited, and tested for failure paths.
+
+`@vigilith/core` encodes these entry conditions as runtime readiness gates for
+`real_sensing`, `model_invocation`, `adapter_io`, `persistent_memory`, and
+`action_execution`. The default gate state is
+`readinessStatus: "unavailable"` with `canAcceptFutureWork: false`. Each gate
+reports missing requirements, visible controls required, policy requirements,
+audit requirements, and retention requirements. Pause and revoke transitions
+must keep `canAcceptFutureWork: false`.
+
+The readiness gates are contracts only. They must not connect Tauri,
+Electron, operating-system APIs, sensor APIs, model providers, adapter I/O,
+persistent stores, or action executors.
 
 ## Common Entry Conditions
 
@@ -106,9 +118,10 @@ Entry conditions:
 ## Real External Adapter I/O
 
 Real external adapter I/O includes network calls, account connections,
-protocol clients, provider APIs, third-party agent runtimes, webhooks, model
-calls, or any adapter that sends data to or receives data from a real external
-system.
+protocol clients, provider APIs, third-party agent runtimes, webhooks, or any
+adapter that sends data to or receives data from a real external system. Model
+calls remain subject to the separate model invocation gate even when a model is
+reached through an adapter or service.
 
 Entry conditions:
 
@@ -135,6 +148,58 @@ Entry conditions:
   external-boundary block, stale confirmation receipt, network timeout, retry
   behavior, malformed response, provider error, raw-payload redaction, and
   adapter teardown after pause or revoke.
+
+## Real Model Invocation
+
+Real model invocation includes any local or remote model call, prompt
+assembly, inference API request, provider-hosted tool call, embedding request,
+or model output processing path that uses real user data or can transmit data
+outside the current local synthetic fixture.
+
+Current implementation status: `@vigilith/model-provider` defines
+provider-neutral metadata contracts and noop/mock implementations only. Its
+providers validate redacted metadata, reject raw prompts/full context/secret
+or token-like fields, return deterministic synthetic output, and always set
+`modelInvocationPerformed: false`.
+
+Entry conditions:
+
+- Provider-specific model code, endpoints, SDKs, credentials, rate limits, and
+  prompt-format details stay in `adapters/` or `services`. Provider-neutral
+  packages may define only metadata contracts.
+- The model destination, data categories, prompt/output retention, provider
+  retention behavior, and trust boundary are documented before invocation is
+  enabled.
+- Every model request carries purpose, scope, sensitivity, data boundary,
+  retention, permission references, `policyEvaluationRequired: true`, and
+  policy metadata showing that bypass is forbidden.
+- Policy evaluation happens immediately before invocation and uses the current
+  grant, pause state, revocation state, expiry, sensitivity, data boundary,
+  retention, and confirmation receipt when required.
+- Raw prompts, full context, messages, screen content, audio, video,
+  credentials, access tokens, token balances, and secrets are rejected before
+  reaching a provider. Requests contain minimized redacted summaries and
+  metadata only unless a future explicit grant and confirmation policy narrows
+  a different boundary.
+- External, retained, highly sensitive, credential-adjacent,
+  privacy-sensitive, cross-boundary, full-prompt retention, or provider-side
+  state-changing model use requires a fresh confirmation receipt unless a
+  narrower policy blocks it.
+- Visible status shows model destination, active grants, data categories,
+  prompt/output retention, pending confirmations, pause state, revoke controls,
+  and whether the provider is unavailable, mock-only, awaiting policy, awaiting
+  confirmation, invoking, blocked, paused, or revoked.
+- Audit records include request id, provider id, purpose, scope, grant ids,
+  policy outcome, confirmation receipt id when applicable, sensitivity, data
+  boundary, retention, redaction status, invocation status, failure category,
+  retry state, and retention cleanup without storing raw prompts, full context,
+  credentials, tokens, or model output containing sensitive payloads.
+- Tests cover missing grants, policy bypass attempts, unredacted input, raw
+  prompt rejection, full-context rejection, token and credential rejection,
+  denied external boundary, stale confirmation receipt, provider errors,
+  timeout handling, paused or revoked providers, malformed output, output
+  redaction, log redaction, retention cleanup, refusal to store full prompts,
+  and proof that noop/mock providers never perform a real invocation.
 
 ## Real Action Execution
 
@@ -180,18 +245,33 @@ Persistent and encrypted memory includes any durable store for user context,
 preferences, summaries, embeddings, audit-linked records, adapter state,
 confirmation receipts, or derived data that survives process exit.
 
+Current implementation status: `@vigilith/memory` now defines a
+contract-only persistent write boundary with explicit key, grant, policy,
+pause/lock, retention cleanup, and revocation cleanup states. It does not
+implement a database, encrypted storage, key management, embeddings, file I/O,
+backup handling, or persistent audit storage. The existing in-memory store
+remains mock-only and local to the process.
+
 Entry conditions:
 
 - Persistent memory has a grant model covering scope, purpose, sensitivity
   ceiling, data boundary, retention period, deletion behavior, export behavior,
   and revocation behavior.
+- Durable writes have an explicit status model for `ready`, `locked`,
+  `paused`, and `denied`. Unknown, stale, malformed, or missing state fails
+  closed before storage is attempted.
 - Memory is encrypted at rest before sensitive or personal user data is
   persisted. Key creation, unlock, rotation, backup, migration, and deletion
-  behavior are documented.
+  behavior are documented. Writes are blocked when encryption is not required,
+  no key is available, the key is locked, or key rotation is required.
 - Users can see active memory scopes, deny new writes, pause memory use, review
   stored summaries, revoke scopes, and trigger retention cleanup.
 - Reads and writes pass through policy gates that check scope, purpose,
   sensitivity, data boundary, expiry, pause, and revocation.
+- Persistent writes fail closed for no grant, denied grant, paused runtime,
+  locked runtime, revoked grant, expired grant, expired entry, pending or
+  failed retention cleanup, pending or failed revocation cleanup, raw sensitive
+  content, and any policy outcome other than `allowed`.
 - Sensitive, highly sensitive, cross-boundary, or unusually long-lived memory
   writes require a confirmation receipt unless blocked by policy.
 - Memory records store minimized summaries, source references, retention
@@ -203,6 +283,9 @@ Entry conditions:
 - Retention cleanup deletes or renders inaccessible expired and revoked records
   across primary storage, indexes, embeddings, caches, exports, and backups
   according to the documented retention policy.
+- Revocation cleanup must complete across the same storage, index, embedding,
+  cache, export, and backup targets before writes under the affected grant or
+  scope can resume.
 - Tests cover encryption required before persistence, missing key, key
   rotation, locked store, denied write, denied read, pause, revoke, expiry,
   stale confirmation receipt, cleanup after crash, backup cleanup, redacted

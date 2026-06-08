@@ -9,6 +9,10 @@ real sensors or actions:
   mock context.
 - `dry-run-action-flow`: produces an audit-friendly preview that can never
   execute.
+- `synthetic-agent-kernel-demo`: runs the reusable integration-contract
+  synthetic agent-kernel chain and exposes either the full typed result or a
+  compact typed summary for planner, capability lookup, task-graph dry run,
+  runtime audit, and invocation safety checks.
 - `synthetic-e2e-demo`: runs the reusable integration-contract demo runner and
   exposes either typed `UiStateModel` or the full synthetic demo result.
 - `synthetic-scenario-matrix`: runs the same synthetic runner across compact
@@ -26,9 +30,13 @@ real sensors or actions:
 - `local-interactive-dev-ui-shell`: renders the same `UiStateModel` as a
   zero-dependency static HTML app shell whose controls only update in-page demo
   state or append local intent records.
+- `local-agent-kernel-inspector`: renders a framework-neutral inspector model
+  for synthetic planner draft, capability lookup, task graph nodes,
+  policy/dry-run result, and runtime audit trace summary.
 
 Examples use synthetic data only. They do not connect adapters, call services,
-persist sensitive content, transmit data, or execute actions.
+invoke real models, persist sensitive content, transmit data, or execute
+actions.
 
 ## Dev Preview Quickstart
 
@@ -43,11 +51,12 @@ checked-in `examples/local-interactive-dev-ui-shell/index.html` fixture. Use
 `pnpm dev:preview -- --file` to print the direct file path and open
 instructions instead of starting a local HTTP server.
 
-Open either checked-in HTML fixture directly when you do not need the runner:
+Open any checked-in HTML fixture directly when you do not need the runner:
 
 ```sh
 xdg-open examples/local-synthetic-dev-ui/index.html
 xdg-open examples/local-interactive-dev-ui-shell/index.html
+xdg-open examples/local-agent-kernel-inspector/index.html
 ```
 
 The synthetic scenario matrix and scenario browser are TypeScript exports:
@@ -72,6 +81,12 @@ dry-run status, `executed: false`, audit count, and safety boundary flags.
 Revoked and expired rows simulate permission grant state only; they do not
 change real permissions or connect any capture/action capability.
 
+The synthetic agent-kernel demo exposes the planner-to-capability-to-task-graph
+chain as typed exports. Its summary keeps `executed: false`,
+`performedEffects: 0`, `policyEvaluationRequired: true`,
+`rawSensitiveContentIncluded: false`, and zero model, adapter, runtime, and
+executor invocation counts.
+
 The scenario browser is a reusable presentation model over the matrix for dev
 UI review. It lists allowed, requires-confirmation, blocked, revoked, expired,
 and unknown/unclassified rows without adding sensing, storage, network, or
@@ -85,13 +100,21 @@ in-page script for local interaction, but it does not use network, storage,
 sensing, provider-adapter, desktop-adapter, or action-execution APIs.
 Approval does not execute.
 
+The local agent kernel inspector is fixture-only and static. It shows the
+planner-to-capability-to-task-graph-to-policy-to-audit chain with
+synthetic/dry-run data only, no sensing, no adapter, no model, no execution,
+and disabled intent-only controls. It is not a runner and cannot turn UI
+approval into execution. The fixture currently mirrors the reusable synthetic
+agent-kernel runner's summary model shape; a future renderer adapter can derive
+it directly from the runner if that conversion stays synthetic and local-only.
+
 Validate all example TypeScript with:
 
 ```sh
 pnpm examples:typecheck
 ```
 
-The checked-in local dev UI HTML files are generated fixtures. Check them
+The checked-in local HTML files are generated fixtures. Check them
 against the current renderer output with:
 
 ```sh
@@ -105,6 +128,6 @@ pnpm examples:write-fixtures
 ```
 
 The fixture script is local-only. It renders synthetic mock state and must not
-access the network, call adapters, persist sensitive content, or execute
-actions. `pnpm test` runs the fixture drift check so CI can catch checked-in
-HTML drift.
+access the network, call adapters, invoke models, persist sensitive content, or
+execute actions. `pnpm test` runs the fixture drift check so CI can catch
+checked-in HTML drift.

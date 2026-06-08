@@ -20,6 +20,9 @@ Framework-neutral presentation contracts for Vigilith user experiences.
 - Render an existing synthetic `UiStateModel` to static local HTML or a local
   interactive development shell without adding a runtime, adapter, or action
   execution path.
+- Define an agent-kernel inspector view model for planner draft, capability
+  lookup, task graph nodes, policy/dry-run result, and runtime audit trace
+  summary, plus an inert static HTML renderer for local synthetic fixtures.
 - Provide a framework-neutral development UI state machine for local scenario
   selection, permission lifecycle review, confirmation review, pause/resume
   controls, and audit updates.
@@ -85,6 +88,25 @@ mistaken for action execution.
 existing `UiStateModel`. It emits inert static HTML, includes no scripts, and
 must continue to show "synthetic fixtures only", "no real sensing", "no real
 action execution", and "approval does not execute" in the generated page.
+
+`AgentKernelInspectorModel` is a framework-neutral presentation contract for
+debugging the dry-run agent-kernel chain. It displays planner draft metadata,
+provider-neutral capability lookup results, task graph nodes, policy/dry-run
+result, and runtime audit trace summary. The model and renderer are
+synthetic/dry-run only: `realRunnerConnected`, `realSensingAvailable`,
+`modelInvocationAllowed`, `adapterInvocationAllowed`,
+`actionExecutionAllowed`, `remoteTransmissionAllowed`, and
+`sensitivePersistenceAllowed` are all `false`. Review controls are disabled
+`emit_intent_only` controls with `approvalDoesNotExecute: true` and
+`wouldExecuteAction: false`.
+
+`renderAgentKernelInspectorHtml` emits inert static HTML for local inspection
+of `AgentKernelInspectorModel`. It includes no scripts and must continue to
+show "synthetic/dry-run data only", "synthetic fixtures only", "no sensing",
+"no adapter", "no model", "no execution", and "approval does not execute".
+The checked-in `examples/local-agent-kernel-inspector/index.html` fixture is a
+snapshot of this renderer output and is not a runner, model bridge, adapter
+bridge, permission authority, confirmation issuer, or executor.
 
 ## Development UI State Machine
 
@@ -167,8 +189,11 @@ synthetic UI state reports only a maximum sensitivity summary and keeps
 - `DevUiStateMachineState`, `DevUiIntent`, `DevUiPermissionLifecycleState`,
   `DevUiConfirmationReviewStateModel`, `createDevUiStateMachineState`,
   `applyDevUiIntent`, and `defaultDevUiScenarios`
+- `AgentKernelInspectorModel` and related agent-kernel inspector view models
+- `mockAgentKernelInspectorModel`
 - `mockUiState`
 - `renderSyntheticDevUiHtml`
 - `renderInteractiveDevUiShellHtml`
+- `renderAgentKernelInspectorHtml`
 
 This package contains no desktop shell and performs no sensing or actions.

@@ -7,11 +7,13 @@ permission-aware policy layer.
 
 This repository currently contains provider-neutral contracts, deterministic
 mocks, Vigilith-native planner drafts, capability manifests, dry-run task
-graphs, in-memory runtime audit traces, reusable synthetic e2e state,
-generated local synthetic dev UI fixtures, and tests for the safety boundary.
+graphs, in-memory runtime audit traces, runtime readiness gates,
+provider-neutral model provider contracts with noop/mock implementations,
+reusable synthetic e2e state, generated local synthetic dev UI fixtures, and
+tests for the safety boundary.
 It is not a Hermes/OpenClaw integration, does not yet capture screens, record
-audio or video, connect accounts, persist sensitive context, invoke models, or
-execute real-world actions.
+audio or video, connect accounts, persist sensitive context, invoke real
+models, or execute real-world actions.
 
 ## Principles
 
@@ -61,16 +63,32 @@ Implemented today:
 - Provider-neutral TypeScript package contracts for perception, event
   detection, context assembly, intervention decisions, planner drafts,
   permissions, provider-neutral capability manifests, dry-run task graphs,
-  runtime audit traces, action proposals, dry-run routing, UI state, and
+  runtime audit traces, runtime readiness gates, model provider
+  requests/responses, action proposals, dry-run routing, UI state, and
   synthetic integration state.
+- `@vigilith/model-provider` defines metadata-only model requests,
+  responses, redaction/sensitivity/policy metadata, and deterministic
+  noop/mock providers. It rejects raw prompts, full context, secrets, tokens,
+  credentials, and unredacted input, and always reports
+  `modelInvocationPerformed: false`.
 - A reusable synthetic e2e runner in `packages/integration-contract` that
   returns typed `UiStateModel` or the full synthetic demo result.
+- A reusable synthetic agent-kernel runner in
+  `packages/integration-contract` that returns the typed planner draft,
+  capability lookup, task-graph dry-run result, runtime audit trace, and a
+  compact summary with zero invocation counts across model, adapter, runtime,
+  and executor paths.
+- A provider-neutral confirmation receipt issuer contract that turns an exact
+  confirmation request plus explicit approved UI intent into a revocable,
+  expiring receipt for later policy reevaluation only.
 - A dependency-free dev preview runner, `pnpm dev:preview`, that binds only to
   `127.0.0.1` and serves the checked-in local interactive dev UI shell.
 - Deterministic tests for policy outcomes, confirmation handling, context
   minimization, perception filtering, capability manifest lookup, task-graph
   dry runs, runtime audit trace safety, action routing, adapter manifests, UI
-  models, desktop placeholders, and the synthetic end-to-end flow.
+  models, desktop placeholders, model provider contracts, memory persistence
+  boundary evaluation, runtime readiness gates, and the synthetic end-to-end
+  flow.
 - Mock-only `services/` and `adapters/` packages that expose explicit
   contracts without connecting to real sensors, accounts, tools, or external
   services.
@@ -78,19 +96,22 @@ Implemented today:
   disclosure, visible controls, synthetic ambient state, permissions, audit
   timeline, and dry-run action state.
 - Synthetic examples under `examples/`, including a generated static local dev
-  UI fixture, a local interactive dev UI shell, and scenario matrix/browser
-  TypeScript exports rendered from synthetic e2e runner output.
+  UI fixture, a local interactive dev UI shell, a static agent-kernel
+  inspector fixture, a synthetic agent-kernel demo, and scenario
+  matrix/browser TypeScript exports rendered from synthetic runner output.
 
 Not implemented yet:
 
 - Real screen, microphone, camera, message, application, token, or device
   sensing.
-- Real account connections, external service calls, model invocation,
-  persistence, remote transmission, or credential access.
+- Real account connections, external service calls, real model invocation,
+  real model provider adapters, persistence, remote transmission, or
+  credential access.
 - Real action execution, including filesystem changes, messages, payments,
   shell commands, system changes, device control, or third-party agent runtime
   execution.
-- A production desktop runtime, permission grant lifecycle, or confirmation UI.
+- A production desktop runtime, permission grant lifecycle, confirmation UI, or
+  durable confirmation receipt store.
 - Real capability adapters or runtime integrations for Screenpipe,
   ActivityWatch, MCP, Home Assistant, Node-RED, OpenClaw, Hermes, Open
   Interpreter, or similar systems.
@@ -131,25 +152,26 @@ HTTP server, use:
 pnpm dev:preview -- --file
 ```
 
-You can also open either checked-in HTML fixture directly:
+You can also open any checked-in HTML fixture directly:
 
 ```sh
 xdg-open examples/local-synthetic-dev-ui/index.html
 xdg-open examples/local-interactive-dev-ui-shell/index.html
+xdg-open examples/local-agent-kernel-inspector/index.html
 ```
 
 The synthetic scenario matrix and scenario browser are TypeScript exports for
 tests, local inspection, and future preview tooling. All current preview paths
 use synthetic fixtures only. They do not perform real sensing, connect
-adapters, call providers, persist sensitive context, transmit data, or execute
-actions.
+adapters, invoke real models, persist sensitive context, transmit data, or
+execute actions.
 
 Start with [docs/onboarding.md](docs/onboarding.md) for the new developer
 guide, [docs/architecture.md](docs/architecture.md) for the intended data flow,
 [docs/permissions-model.md](docs/permissions-model.md) for the safety boundary,
 [docs/security-readiness.md](docs/security-readiness.md) for the checklist that
-must be complete before real sensing, adapter I/O, action execution, desktop
-runtime, or persistent memory,
+must be complete before real sensing, model invocation, adapter I/O, action
+execution, desktop runtime, or persistent encrypted memory,
 [docs/dev/interactive-dev-ui.md](docs/dev/interactive-dev-ui.md) for the
 development-only UI surfaces that demonstrate consent lifecycle, confirmation
 review, scenario matrix, and intent-log expectations, and
@@ -167,14 +189,24 @@ contracts extend that same synthetic boundary through planner draft, capability
 lookup, task-graph dry run, and runtime audit trace summary. They prove that
 the pieces can compose while preserving the current safety boundary:
 fixture-only data, no raw sensitive content, no model invocation, no adapter
-I/O, no persistence or transmission, and zero performed effects. The local
-synthetic UI and local interactive dev UI shell are documented in
-[docs/dev/interactive-dev-ui.md](docs/dev/interactive-dev-ui.md).
+I/O, no persistence or transmission, and zero performed effects. Model
+provider contracts are currently noop/mock-only and accept redacted metadata
+summaries rather than prompts or full context.
+
+`examples/synthetic-agent-kernel-demo` exposes the planner-to-audit chain as a
+typed example export. Its compact summary keeps `executed: false`,
+`performedEffects: 0`, `policyEvaluationRequired: true`,
+`rawSensitiveContentIncluded: false`, and zero invocation counts for model,
+adapter, runtime, and executor code paths. The local synthetic UI, local
+interactive dev UI shell, and local agent-kernel inspector fixture are
+documented in [docs/dev/interactive-dev-ui.md](docs/dev/interactive-dev-ui.md)
+and [docs/ui/audit-log-ui.md](docs/ui/audit-log-ui.md).
 
 Real sensing and action execution are intentionally absent because Vigilith's
 product model is consent-first and policy-controlled. Before any real capture,
-external I/O, persistent memory, desktop runtime, or execution path is added,
-the project must satisfy the entry conditions in
+real model invocation, external I/O, persistent encrypted memory, desktop
+runtime, or execution path is added, the project must satisfy the entry
+conditions in
 [docs/security-readiness.md](docs/security-readiness.md).
 
 ## Next Roadmap

@@ -74,8 +74,113 @@ export interface ConfirmationReceipt {
   readonly impacts: readonly ActionImpact[];
   readonly confirmedAt: string;
   readonly expiresAt: string;
-  readonly revocable: boolean;
+  readonly revocable: true;
   readonly revokedAt?: string;
+  readonly approvalDoesNotExecute: true;
+  readonly authorizesOnlyPolicyReevaluation: true;
+  readonly executionRequiresSeparatePolicyEvaluation: true;
+  readonly wouldExecuteAction: false;
+  readonly performedEffects: readonly [];
+}
+
+export interface ApprovedConfirmationUiIntent {
+  readonly type: "approve_confirmation_requested";
+  readonly confirmationRequestId: string;
+  readonly confirmationRequestedAt: string;
+  readonly actionId: string;
+  readonly actionKind: string;
+  readonly scope: string;
+  readonly purpose: string;
+  readonly risk: ActionRisk;
+  readonly sensitivity: DataSensitivity;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+  readonly impacts: readonly ActionImpact[];
+  readonly expiresAt: string;
+  readonly approvedAt: string;
+  readonly approvalDoesNotExecute: true;
+  readonly wouldExecuteAction: false;
+}
+
+export interface DeniedConfirmationUiIntent {
+  readonly type: "deny_confirmation_requested";
+  readonly confirmationRequestId?: string;
+  readonly wouldExecuteAction: false;
+}
+
+export interface RevokedConfirmationUiIntent {
+  readonly type: "revoke_confirmation_requested";
+  readonly confirmationRequestId?: string;
+  readonly wouldExecuteAction: false;
+}
+
+export interface PausedConfirmationUiIntent {
+  readonly type: "pause_requested";
+  readonly confirmationRequestId?: string;
+  readonly wouldExecuteAction: false;
+}
+
+export type ConfirmationUiIntent =
+  | ApprovedConfirmationUiIntent
+  | DeniedConfirmationUiIntent
+  | RevokedConfirmationUiIntent
+  | PausedConfirmationUiIntent;
+
+export type ConfirmationReceiptIssueFailureReason =
+  | "invalid_policy_clock"
+  | "malformed_confirmation_request"
+  | "confirmation_request_not_yet_active"
+  | "confirmation_request_expired"
+  | "malformed_ui_intent"
+  | "unknown_ui_intent"
+  | "confirmation_denied"
+  | "confirmation_revoked"
+  | "runtime_paused"
+  | "approval_would_execute"
+  | "confirmation_ui_intent_mismatch"
+  | "approval_intent_stale";
+
+export type ConfirmationReceiptIssueResult =
+  | {
+      readonly ok: true;
+      readonly status: "issued";
+      readonly reason: "confirmation_receipt_issued";
+      readonly issuedAt: string;
+      readonly receipt: ConfirmationReceipt;
+      readonly confirmationReceiptId: string;
+      readonly approvalDoesNotExecute: true;
+      readonly authorizesOnlyPolicyReevaluation: true;
+      readonly executionRequiresSeparatePolicyEvaluation: true;
+      readonly wouldExecuteAction: false;
+      readonly actionExecuted: false;
+      readonly adapterCalled: false;
+      readonly executorCalled: false;
+      readonly performedEffects: readonly [];
+    }
+  | {
+      readonly ok: false;
+      readonly status: "blocked";
+      readonly reason: ConfirmationReceiptIssueFailureReason;
+      readonly issuedAt: string;
+      readonly receipt: null;
+      readonly confirmationReceiptId: null;
+      readonly approvalDoesNotExecute: true;
+      readonly authorizesOnlyPolicyReevaluation: true;
+      readonly executionRequiresSeparatePolicyEvaluation: true;
+      readonly wouldExecuteAction: false;
+      readonly actionExecuted: false;
+      readonly adapterCalled: false;
+      readonly executorCalled: false;
+      readonly performedEffects: readonly [];
+    };
+
+export interface ConfirmationReceiptIssueInput {
+  readonly confirmationRequest: ConfirmationRequest;
+  readonly uiIntent: unknown;
+}
+
+export interface ConfirmationReceiptIssuer {
+  issue(input: unknown): ConfirmationReceiptIssueResult;
 }
 
 export interface ActionPolicyRule {
@@ -150,6 +255,10 @@ function hasOnlyKnownImpacts(impacts: unknown): impacts is readonly ActionImpact
   return Array.isArray(impacts) && impacts.every(isActionImpact);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 function uniqueImpacts(
   first: readonly ActionImpact[],
   second: readonly ActionImpact[],
@@ -179,6 +288,154 @@ function requiresMandatoryConfirmation(
 
 function confirmationRequestId(actionId: string, requestedAt: string): string {
   return `${actionId}:confirmation:${requestedAt}`;
+}
+
+function confirmationReceiptId(
+  confirmationRequest: ConfirmationRequest,
+  confirmedAt: string,
+): string {
+  return `${confirmationRequest.id}:receipt:${confirmedAt}`;
+}
+
+function hasSameConfirmationTarget(
+  request: ConfirmationRequest,
+  intent: ApprovedConfirmationUiIntent,
+): boolean {
+  return (
+    intent.confirmationRequestId === request.id &&
+    intent.confirmationRequestedAt === request.requestedAt &&
+    intent.actionId === request.actionId &&
+    intent.actionKind === request.actionKind &&
+    intent.scope === request.scope &&
+    intent.purpose === request.purpose &&
+    intent.risk === request.risk &&
+    intent.sensitivity === request.sensitivity &&
+    intent.dataBoundary === request.dataBoundary &&
+    intent.retention === request.retention &&
+    intent.expiresAt === request.expiresAt &&
+    hasSameImpacts(intent.impacts, request.impacts)
+  );
+}
+
+function isKnownConfirmationUiIntentType(
+  value: string,
+): value is ConfirmationUiIntent["type"] {
+  return (
+    value === "approve_confirmation_requested" ||
+    value === "deny_confirmation_requested" ||
+    value === "revoke_confirmation_requested" ||
+    value === "pause_requested"
+  );
+}
+
+function isApprovedConfirmationUiIntent(
+  intent: unknown,
+): intent is ApprovedConfirmationUiIntent {
+  if (!isRecord(intent)) {
+    return false;
+  }
+
+  return (
+    intent.type === "approve_confirmation_requested" &&
+    isNonEmptyString(intent.confirmationRequestId) &&
+    isNonEmptyString(intent.confirmationRequestedAt) &&
+    isNonEmptyString(intent.actionId) &&
+    isNonEmptyString(intent.actionKind) &&
+    isNonEmptyString(intent.scope) &&
+    isNonEmptyString(intent.purpose) &&
+    isActionRisk(intent.risk) &&
+    isDataSensitivity(intent.sensitivity) &&
+    isDataBoundary(intent.dataBoundary) &&
+    isPermissionRetention(intent.retention) &&
+    hasOnlyKnownImpacts(intent.impacts) &&
+    isNonEmptyString(intent.expiresAt) &&
+    isNonEmptyString(intent.approvedAt) &&
+    intent.approvalDoesNotExecute === true &&
+    intent.wouldExecuteAction === false
+  );
+}
+
+function isNonExecutingKnownIntent(intent: Record<string, unknown>): boolean {
+  return (
+    (intent.type === "deny_confirmation_requested" ||
+      intent.type === "revoke_confirmation_requested" ||
+      intent.type === "pause_requested") &&
+    intent.wouldExecuteAction === false &&
+    (intent.confirmationRequestId === undefined ||
+      typeof intent.confirmationRequestId === "string")
+  );
+}
+
+function isValidConfirmationRequestForIssuance(
+  request: unknown,
+  issuedAt: number,
+  confirmationTtlMilliseconds: number,
+): request is ConfirmationRequest {
+  if (!isRecord(request)) {
+    return false;
+  }
+
+  const requestedAt = parseTimestamp(request.requestedAt);
+  const expiresAt = parseTimestamp(request.expiresAt);
+
+  return (
+    isNonEmptyString(request.id) &&
+    isNonEmptyString(request.actionId) &&
+    isNonEmptyString(request.requestedAt) &&
+    request.id === confirmationRequestId(request.actionId, request.requestedAt) &&
+    isNonEmptyString(request.actionKind) &&
+    isNonEmptyString(request.scope) &&
+    isNonEmptyString(request.purpose) &&
+    isActionRisk(request.risk) &&
+    isDataSensitivity(request.sensitivity) &&
+    isDataBoundary(request.dataBoundary) &&
+    isPermissionRetention(request.retention) &&
+    hasOnlyKnownImpacts(request.impacts) &&
+    request.revocable === true &&
+    requestedAt !== undefined &&
+    expiresAt !== undefined &&
+    requestedAt <= issuedAt &&
+    expiresAt > requestedAt &&
+    expiresAt > issuedAt &&
+    expiresAt <= requestedAt + confirmationTtlMilliseconds
+  );
+}
+
+function isConfirmationRequestFutureDated(
+  request: Record<string, unknown>,
+  issuedAt: number,
+): boolean {
+  const requestedAt = parseTimestamp(request.requestedAt);
+
+  return requestedAt !== undefined && requestedAt > issuedAt;
+}
+
+function isConfirmationRequestExpired(
+  request: Record<string, unknown>,
+  issuedAt: number,
+): boolean {
+  const expiresAt = parseTimestamp(request.expiresAt);
+
+  return expiresAt !== undefined && expiresAt <= issuedAt;
+}
+
+function isFreshApprovalIntent(
+  request: ConfirmationRequest,
+  intent: ApprovedConfirmationUiIntent,
+  issuedAt: number,
+): boolean {
+  const requestedAt = parseTimestamp(request.requestedAt);
+  const expiresAt = parseTimestamp(request.expiresAt);
+  const approvedAt = parseTimestamp(intent.approvedAt);
+
+  return (
+    requestedAt !== undefined &&
+    expiresAt !== undefined &&
+    approvedAt !== undefined &&
+    approvedAt >= requestedAt &&
+    approvedAt <= issuedAt &&
+    approvedAt < expiresAt
+  );
 }
 
 function isValidConfirmationReceipt(
@@ -216,6 +473,12 @@ function isValidConfirmationReceipt(
     hasSameImpacts(receipt.impacts, impacts) &&
     receipt.revocable &&
     receipt.revokedAt === undefined &&
+    receipt.approvalDoesNotExecute === true &&
+    receipt.authorizesOnlyPolicyReevaluation === true &&
+    receipt.executionRequiresSeparatePolicyEvaluation === true &&
+    receipt.wouldExecuteAction === false &&
+    Array.isArray(receipt.performedEffects) &&
+    receipt.performedEffects.length === 0 &&
     confirmedAt !== undefined &&
     actionRequestedAt !== undefined &&
     confirmationRequestedAt !== undefined &&
@@ -233,6 +496,197 @@ export function isAllowedPolicyDecision(
   decision: PolicyDecision,
 ): decision is PolicyDecision & { readonly outcome: "allowed" } {
   return decision.outcome === "allowed";
+}
+
+export class DefaultConfirmationReceiptIssuer
+  implements ConfirmationReceiptIssuer
+{
+  private readonly clock: PolicyClock;
+  private readonly confirmationTtlMilliseconds: number;
+
+  public constructor(
+    clock: PolicyClock = defaultClock,
+    confirmationTtlMilliseconds = defaultConfirmationTtlMilliseconds,
+  ) {
+    this.clock = clock;
+    this.confirmationTtlMilliseconds = confirmationTtlMilliseconds;
+  }
+
+  public issue(
+    input: unknown,
+  ): ConfirmationReceiptIssueResult {
+    const issuedAt = this.clock();
+    const issuedAtMilliseconds = parseTimestamp(issuedAt);
+
+    if (
+      issuedAtMilliseconds === undefined ||
+      !Number.isFinite(this.confirmationTtlMilliseconds) ||
+      this.confirmationTtlMilliseconds <= 0
+    ) {
+      return this.failure("invalid_policy_clock", issuedAt);
+    }
+
+    if (!isRecord(input)) {
+      return this.failure("malformed_confirmation_request", issuedAt);
+    }
+
+    if (!isRecord(input.confirmationRequest)) {
+      return this.failure("malformed_confirmation_request", issuedAt);
+    }
+
+    if (
+      isConfirmationRequestFutureDated(
+        input.confirmationRequest,
+        issuedAtMilliseconds,
+      )
+    ) {
+      return this.failure("confirmation_request_not_yet_active", issuedAt);
+    }
+
+    if (
+      isConfirmationRequestExpired(
+        input.confirmationRequest,
+        issuedAtMilliseconds,
+      )
+    ) {
+      return this.failure("confirmation_request_expired", issuedAt);
+    }
+
+    if (
+      !isValidConfirmationRequestForIssuance(
+        input.confirmationRequest,
+        issuedAtMilliseconds,
+        this.confirmationTtlMilliseconds,
+      )
+    ) {
+      return this.failure("malformed_confirmation_request", issuedAt);
+    }
+
+    if (!isRecord(input.uiIntent) || typeof input.uiIntent.type !== "string") {
+      return this.failure("malformed_ui_intent", issuedAt);
+    }
+
+    if (!isKnownConfirmationUiIntentType(input.uiIntent.type)) {
+      return this.failure("unknown_ui_intent", issuedAt);
+    }
+
+    if (input.uiIntent.type === "deny_confirmation_requested") {
+      return isNonExecutingKnownIntent(input.uiIntent)
+        ? this.failure("confirmation_denied", issuedAt)
+        : this.failure("malformed_ui_intent", issuedAt);
+    }
+
+    if (input.uiIntent.type === "revoke_confirmation_requested") {
+      return isNonExecutingKnownIntent(input.uiIntent)
+        ? this.failure("confirmation_revoked", issuedAt)
+        : this.failure("malformed_ui_intent", issuedAt);
+    }
+
+    if (input.uiIntent.type === "pause_requested") {
+      return isNonExecutingKnownIntent(input.uiIntent)
+        ? this.failure("runtime_paused", issuedAt)
+        : this.failure("malformed_ui_intent", issuedAt);
+    }
+
+    if (
+      input.uiIntent.approvalDoesNotExecute === false ||
+      input.uiIntent.wouldExecuteAction === true
+    ) {
+      return this.failure("approval_would_execute", issuedAt);
+    }
+
+    if (
+      input.uiIntent.approvalDoesNotExecute !== true ||
+      input.uiIntent.wouldExecuteAction !== false
+    ) {
+      return this.failure("malformed_ui_intent", issuedAt);
+    }
+
+    if (!isApprovedConfirmationUiIntent(input.uiIntent)) {
+      return this.failure("malformed_ui_intent", issuedAt);
+    }
+
+    if (
+      !hasSameConfirmationTarget(input.confirmationRequest, input.uiIntent)
+    ) {
+      return this.failure("confirmation_ui_intent_mismatch", issuedAt);
+    }
+
+    if (
+      !isFreshApprovalIntent(
+        input.confirmationRequest,
+        input.uiIntent,
+        issuedAtMilliseconds,
+      )
+    ) {
+      return this.failure("approval_intent_stale", issuedAt);
+    }
+
+    const receipt: ConfirmationReceipt = {
+      id: confirmationReceiptId(
+        input.confirmationRequest,
+        input.uiIntent.approvedAt,
+      ),
+      confirmationRequestId: input.confirmationRequest.id,
+      confirmationRequestedAt: input.confirmationRequest.requestedAt,
+      actionId: input.confirmationRequest.actionId,
+      actionKind: input.confirmationRequest.actionKind,
+      scope: input.confirmationRequest.scope,
+      purpose: input.confirmationRequest.purpose,
+      risk: input.confirmationRequest.risk,
+      sensitivity: input.confirmationRequest.sensitivity,
+      dataBoundary: input.confirmationRequest.dataBoundary,
+      retention: input.confirmationRequest.retention,
+      impacts: [...input.confirmationRequest.impacts],
+      confirmedAt: input.uiIntent.approvedAt,
+      expiresAt: input.confirmationRequest.expiresAt,
+      revocable: true,
+      approvalDoesNotExecute: true,
+      authorizesOnlyPolicyReevaluation: true,
+      executionRequiresSeparatePolicyEvaluation: true,
+      wouldExecuteAction: false,
+      performedEffects: [],
+    };
+
+    return {
+      ok: true,
+      status: "issued",
+      reason: "confirmation_receipt_issued",
+      issuedAt,
+      receipt,
+      confirmationReceiptId: receipt.id,
+      approvalDoesNotExecute: true,
+      authorizesOnlyPolicyReevaluation: true,
+      executionRequiresSeparatePolicyEvaluation: true,
+      wouldExecuteAction: false,
+      actionExecuted: false,
+      adapterCalled: false,
+      executorCalled: false,
+      performedEffects: [],
+    };
+  }
+
+  private failure(
+    reason: ConfirmationReceiptIssueFailureReason,
+    issuedAt: string,
+  ): ConfirmationReceiptIssueResult {
+    return {
+      ok: false,
+      status: "blocked",
+      reason,
+      issuedAt,
+      receipt: null,
+      confirmationReceiptId: null,
+      approvalDoesNotExecute: true,
+      authorizesOnlyPolicyReevaluation: true,
+      executionRequiresSeparatePolicyEvaluation: true,
+      wouldExecuteAction: false,
+      actionExecuted: false,
+      adapterCalled: false,
+      executorCalled: false,
+      performedEffects: [],
+    };
+  }
 }
 
 export class DefaultPolicyEngine implements PolicyEngine {

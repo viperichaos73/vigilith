@@ -11,6 +11,9 @@ Framework-neutral placeholder for the future Vigilith desktop application.
   capabilities.
 - Publish a `DesktopRuntimeBoundaryModel` with explicit `synthetic`,
   `preview`, `real_unavailable`, `paused`, and `blocked` states.
+- Treat the core runtime readiness gates for real sensing, model invocation,
+  adapter I/O, persistent memory, and action execution as required entry
+  contracts before any real runtime work can be accepted.
 - Publish a shell-level safety disclosure that says synthetic state is the only
   source and real sensing, real adapter I/O, or real action execution is
   unavailable.
@@ -42,6 +45,16 @@ reject future runtime work. Pause uses `runtime_paused`, revocation uses
 `permission_revoked`, blocked proposals use `policy_blocked`, and an
 unconnected desktop runtime uses `real_runtime_unavailable`. None of these
 states grants authority to collect data, call adapters, or execute actions.
+
+`@vigilith/core` publishes `createRuntimeReadinessGates` for the real
+capability categories the desktop app will eventually host:
+`real_sensing`, `model_invocation`, `adapter_io`, `persistent_memory`, and
+`action_execution`. Those gates default to `readinessStatus: "unavailable"`
+and `canAcceptFutureWork: false`, and they report missing requirements,
+visible controls required, policy requirements, audit requirements, and
+retention requirements. Pause and revoke keep future work blocked. The gates
+are pure contracts; they do not connect Tauri, Electron, operating-system
+APIs, sensor APIs, providers, adapters, stores, or executors.
 
 The shell accepts UI state supplied by a caller and returns a presentation
 model. Its controls emit no real actions, and its `safetyDisclosure` must be

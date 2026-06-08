@@ -8,6 +8,8 @@ The mandatory authorization boundary for every proposed Vigilith action.
 - Return `blocked`, `requires_confirmation`, or `allowed` with a clear reason.
 - Create narrowly scoped confirmation requests and validate fresh, exact,
   revocable confirmation receipts.
+- Issue a confirmation receipt from a matching confirmation request and an
+  explicit approved UI intent without executing the proposed action.
 - Treat unknown or unclassified action inputs and stale authorization
   conservatively.
 
@@ -38,8 +40,24 @@ privacy-sensitive actions require confirmation. Confirmation requests and
 receipts bind the action ID, kind, scope, purpose, risk, sensitivity, data
 boundary, retention, impacts, request time, and short validity window.
 Receipts must remain revocable and are rejected when expired, revoked,
-mismatched, non-revocable, malformed, or future-dated. Critical actions are
-blocked by default even when a receipt is supplied.
+mismatched, non-revocable, malformed, executable, effect-bearing, or
+future-dated. Critical actions are blocked by default even when a receipt is
+supplied.
+
+`DefaultConfirmationReceiptIssuer` is the provider-neutral issuer contract for
+the confirmation step. It accepts only a fresh `ConfirmationRequest` and an
+`approve_confirmation_requested` UI intent whose action ID, kind, scope,
+purpose, risk, sensitivity, data boundary, retention, impacts, request time,
+and expiration exactly match the request. The approval intent must explicitly
+carry `approvalDoesNotExecute: true` and `wouldExecuteAction: false`.
+
+Issued receipts carry `approvalDoesNotExecute: true`,
+`authorizesOnlyPolicyReevaluation: true`,
+`executionRequiresSeparatePolicyEvaluation: true`, `wouldExecuteAction: false`,
+and an empty `performedEffects` list. A receipt authorizes only a later
+policy-engine reevaluation; it does not call an adapter, executor, router, or
+action handler. Deny, revoke, pause, unknown, stale, expired, malformed, and
+execution-shaped intents fail closed and return no receipt.
 
 `isAllowedPolicyDecision()` is a small provider-neutral helper for downstream
 consumers. Core policy does not depend on an action router.
@@ -48,5 +66,7 @@ consumers. Core policy does not depend on an action router.
 
 The engine evaluates metadata only. It does not inspect action payloads, retain
 decisions or receipts, execute actions, access credentials, or contact external
-systems. A production confirmation issuer must add authenticated user presence
-and tamper-resistant receipt issuance.
+systems. The default receipt issuer is pure and in-memory. A production
+confirmation issuer must add authenticated user presence, revocation storage,
+and tamper-resistant receipt issuance while preserving the exact-match and
+non-execution contract.

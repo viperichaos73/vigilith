@@ -40,9 +40,19 @@ can accept preview-only work only, and neither can execute actions. The
 `real_unavailable`, `paused`, `blocked`, and permission-revoked boundaries
 fail closed and set `canAcceptFutureWork: false`.
 
+`packages/core` also publishes runtime readiness gates for
+`real_sensing`, `model_invocation`, `adapter_io`, `persistent_memory`, and
+`action_execution`. These gates are code-level contracts for the entry
+conditions in [security-readiness.md](security-readiness.md): every gate
+defaults to `readinessStatus: "unavailable"` and
+`canAcceptFutureWork: false`, and reports missing requirements, visible
+controls required, policy requirements, audit requirements, and retention
+requirements. Pause and revoke transitions always keep
+`canAcceptFutureWork: false`.
+
 The checklist for crossing from synthetic, mock-only, or dry-run contracts into
-real sensing, desktop runtime, external adapter I/O, action execution, or
-persistent encrypted memory is defined in
+real sensing, model invocation, desktop runtime, external adapter I/O, action
+execution, or persistent encrypted memory is defined in
 [security-readiness.md](security-readiness.md).
 
 Audit UI may display policy outcomes with friendlier timeline labels such as
@@ -71,8 +81,15 @@ integration, do not invoke a real model, and do not execute actions.
 - `packages/task-graph-runtime` turns planner output into auditable dry-run
   task graphs, validates declared capabilities and planner policy metadata, and
   keeps every node unexecuted with zero performed effects.
+- `packages/model-provider` defines provider-neutral model request/response
+  contracts, redaction and policy metadata, and noop/mock providers. It rejects
+  raw prompts, full context, secrets, tokens, credentials, and unredacted input,
+  and every response reports `modelInvocationPerformed: false`.
 - `packages/policy-engine` is the mandatory authorization boundary.
-- `packages/memory` stores and retrieves scoped, retention-aware memories.
+- `packages/memory` stores and retrieves scoped, retention-aware memories and
+  defines a contract-only persistent write boundary evaluator. It does not
+  implement durable storage, file I/O, database access, encryption, embeddings,
+  or key management.
 - `packages/actions` defines provider-neutral action proposals, mock-only
   adapter manifests, and dry-run result contracts.
 - `packages/action-router` maps proposals through a policy gate and records
@@ -80,7 +97,10 @@ integration, do not invoke a real model, and do not execute actions.
   `executed: false`.
 - `packages/core` contains shared provider-neutral contracts, including the
   runtime audit trace summary model that stitches planner, task, action,
-  policy, permission, and UI-intent records together.
+  policy, permission, and UI-intent records together, plus runtime readiness
+  gates that keep real sensing, model invocation, adapter I/O, persistent
+  memory, and action execution unavailable until their visible-control,
+  policy, audit, retention, documentation, and test requirements are met.
 - `packages/ui` defines framework-neutral interaction models.
 - `apps/desktop` composes UI state with a desktop runtime boundary model. It
   has no Electron/Tauri integration, no OS API integration, no real sensing,
@@ -123,9 +143,25 @@ from being accepted; visible controls still emit intent records only and do not
 change permissions, collect data, call adapters, or execute actions by
 themselves.
 
+`@vigilith/integration-contract` exposes the planner-to-capability-to-task
+graph portion of that chain as `runSyntheticAgentKernel()` and
+`runSyntheticAgentKernelSummary()`. Those helpers stay within the same safety
+boundary: synthetic metadata only, planner `planOnly`, capability
+manifest-only lookup, task graph `dry_run`, in-memory runtime audit trace,
+`policyEvaluationRequired: true`, `executed: false`, `performedEffects: 0`,
+`rawSensitiveContentIncluded: false`, and zero invocation counts for model,
+adapter, runtime, and executor paths.
+
+The core runtime readiness gates add a capability-level guard around future
+runtime work. They are not integrations and do not connect Tauri, Electron,
+operating-system APIs, sensor APIs, model providers, adapter clients,
+persistent stores, or executors. They make the required readiness state
+inspectable before any application layer can replace a synthetic, mock-only,
+interface-only, or dry-run boundary with a real one.
+
 The development UI boundary for inspecting this flow, including the static
 synthetic HTML fixture, local interactive dev UI shell, scenario browser, and
-intent log expectations, is documented in
+agent-kernel inspector fixture, and intent log expectations, is documented in
 [dev/interactive-dev-ui.md](dev/interactive-dev-ui.md).
 
 ## Adapter Policy
@@ -146,15 +182,19 @@ integrations implement contracts exposed by provider-neutral packages.
 Implemented today: provider-neutral contracts, deterministic mocks, policy
 evaluation, confirmation request/receipt checks, planner drafts, fail-closed
 capability manifest lookup, dry-run task-graph planning and dependency gating,
-dry-run action routing, runtime audit traces, synthetic UI/audit models, a
-reusable synthetic e2e runner, a generated local synthetic dev UI fixture, a
-local interactive dev UI shell, a scenario browser model, a desktop placeholder
-shell, explicit desktop runtime boundary contracts, mock-only adapter
-manifests, and synthetic examples.
+metadata-only noop/mock model provider contracts, dry-run action routing,
+runtime audit traces, synthetic UI/audit models, reusable synthetic e2e and
+agent-kernel runners, a generated local synthetic dev UI fixture, a local
+interactive dev UI shell, a static agent-kernel inspector fixture, a scenario
+browser model, a desktop placeholder shell, explicit desktop runtime boundary
+contracts, runtime readiness gates for real sensing, model invocation, adapter
+I/O, persistent memory, and action execution, mock-only adapter manifests, and
+synthetic examples.
 
 Not implemented today: real observation, account connection, storage of
-sensitive context, model invocation, external I/O, production desktop
-integration, confirmation UI, or action execution.
+sensitive context, real model invocation, external I/O, production desktop
+integration, confirmation UI, durable confirmation receipt storage, persistent
+memory storage/encryption, or action execution.
 
 The next intended sequence is confirmation UI, then real capability adapters
 that satisfy [security-readiness.md](security-readiness.md) and plug into the

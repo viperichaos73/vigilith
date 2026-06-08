@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  DefaultConfirmationReceiptIssuer,
   DefaultPolicyEngine,
   isAllowedPolicyDecision,
 } from "./index.ts";
@@ -103,6 +104,33 @@ function receiptFor(action, risk, overrides = {}) {
     confirmedAt: now,
     expiresAt: "2026-06-04T08:05:00.000Z",
     revocable: true,
+    approvalDoesNotExecute: true,
+    authorizesOnlyPolicyReevaluation: true,
+    executionRequiresSeparatePolicyEvaluation: true,
+    wouldExecuteAction: false,
+    performedEffects: [],
+    ...overrides,
+  };
+}
+
+function approvedIntentFor(confirmationRequest, overrides = {}) {
+  return {
+    type: "approve_confirmation_requested",
+    confirmationRequestId: confirmationRequest.id,
+    confirmationRequestedAt: confirmationRequest.requestedAt,
+    actionId: confirmationRequest.actionId,
+    actionKind: confirmationRequest.actionKind,
+    scope: confirmationRequest.scope,
+    purpose: confirmationRequest.purpose,
+    risk: confirmationRequest.risk,
+    sensitivity: confirmationRequest.sensitivity,
+    dataBoundary: confirmationRequest.dataBoundary,
+    retention: confirmationRequest.retention,
+    impacts: confirmationRequest.impacts,
+    expiresAt: confirmationRequest.expiresAt,
+    approvedAt: now,
+    approvalDoesNotExecute: true,
+    wouldExecuteAction: false,
     ...overrides,
   };
 }
@@ -248,6 +276,15 @@ test("accepts only a fresh exact confirmation receipt", async () => {
     receiptFor(action, "medium", { expiresAt: now }),
     receiptFor(action, "medium", { revocable: false }),
     receiptFor(action, "medium", { revokedAt: now }),
+    receiptFor(action, "medium", { approvalDoesNotExecute: false }),
+    receiptFor(action, "medium", {
+      authorizesOnlyPolicyReevaluation: false,
+    }),
+    receiptFor(action, "medium", {
+      executionRequiresSeparatePolicyEvaluation: false,
+    }),
+    receiptFor(action, "medium", { wouldExecuteAction: true }),
+    receiptFor(action, "medium", { performedEffects: ["executed"] }),
   ]) {
     const decision = await engine.evaluate({
       ...action,
@@ -255,6 +292,273 @@ test("accepts only a fresh exact confirmation receipt", async () => {
     });
     assert.equal(decision.outcome, "requires_confirmation");
   }
+});
+
+test("issues a non-executing confirmation receipt from an exact approve intent", async () => {
+  const engine = new DefaultPolicyEngine(rules, () => now);
+  const action = request({
+    kind: "persist_local_memory",
+    scope: "memory:write",
+    dataBoundary: "local_persistent",
+    retention: "expires_at",
+    impacts: ["privacy_sensitive"],
+    permissionGrants: [
+      grantFor({
+        scope: "memory:write",
+        dataBoundary: "local_persistent",
+        retention: "expires_at",
+      }),
+    ],
+  });
+  const confirmationDecision = await engine.evaluate(action);
+
+  assert.equal(confirmationDecision.outcome, "requires_confirmation");
+  assert.ok(confirmationDecision.confirmationRequest);
+
+  const issuer = new DefaultConfirmationReceiptIssuer(() => now);
+  const issued = issuer.issue({
+    confirmationRequest: confirmationDecision.confirmationRequest,
+    uiIntent: approvedIntentFor(confirmationDecision.confirmationRequest),
+  });
+
+  assert.equal(issued.ok, true);
+  assert.equal(issued.status, "issued");
+  assert.equal(issued.approvalDoesNotExecute, true);
+  assert.equal(issued.authorizesOnlyPolicyReevaluation, true);
+  assert.equal(issued.executionRequiresSeparatePolicyEvaluation, true);
+  assert.equal(issued.wouldExecuteAction, false);
+  assert.equal(issued.actionExecuted, false);
+  assert.equal(issued.adapterCalled, false);
+  assert.equal(issued.executorCalled, false);
+  assert.deepEqual(issued.performedEffects, []);
+  assert.deepEqual(issued.receipt, {
+    id: "action-1:confirmation:2026-06-04T08:00:00.000Z:receipt:2026-06-04T08:00:00.000Z",
+    confirmationRequestId: "action-1:confirmation:2026-06-04T08:00:00.000Z",
+    confirmationRequestedAt: now,
+    actionId: "action-1",
+    actionKind: "persist_local_memory",
+    scope: "memory:write",
+    purpose: "assist_user",
+    risk: "medium",
+    sensitivity: "personal",
+    dataBoundary: "local_persistent",
+    retention: "expires_at",
+    impacts: ["privacy_sensitive"],
+    confirmedAt: now,
+    expiresAt: "2026-06-04T08:05:00.000Z",
+    revocable: true,
+    approvalDoesNotExecute: true,
+    authorizesOnlyPolicyReevaluation: true,
+    executionRequiresSeparatePolicyEvaluation: true,
+    wouldExecuteAction: false,
+    performedEffects: [],
+  });
+
+  const reevaluated = await engine.evaluate({
+    ...action,
+    confirmationReceipts: [issued.receipt],
+  });
+
+  assert.equal(reevaluated.outcome, "allowed");
+  assert.equal(reevaluated.reason, "active_grant_and_confirmation_allow_action");
+  assert.equal(reevaluated.confirmationReceiptId, issued.receipt.id);
+});
+
+test("receipt issuer fails closed for denial revocation pause unknown and malformed intents", async () => {
+  const engine = new DefaultPolicyEngine(rules, () => now);
+  const confirmationDecision = await engine.evaluate(
+    request({
+      kind: "delete_file",
+      scope: "filesystem:delete",
+      impacts: ["destructive"],
+      permissionGrants: [grantFor({ scope: "filesystem:delete" })],
+    }),
+  );
+
+  assert.ok(confirmationDecision.confirmationRequest);
+
+  const issuer = new DefaultConfirmationReceiptIssuer(() => now);
+  const failureCases = [
+    {
+      name: "deny",
+      intent: {
+        type: "deny_confirmation_requested",
+        confirmationRequestId: confirmationDecision.confirmationRequest.id,
+        wouldExecuteAction: false,
+      },
+      reason: "confirmation_denied",
+    },
+    {
+      name: "revoke",
+      intent: {
+        type: "revoke_confirmation_requested",
+        confirmationRequestId: confirmationDecision.confirmationRequest.id,
+        wouldExecuteAction: false,
+      },
+      reason: "confirmation_revoked",
+    },
+    {
+      name: "pause",
+      intent: {
+        type: "pause_requested",
+        confirmationRequestId: confirmationDecision.confirmationRequest.id,
+        wouldExecuteAction: false,
+      },
+      reason: "runtime_paused",
+    },
+    {
+      name: "unknown",
+      intent: {
+        type: "approve_and_execute",
+        confirmationRequestId: confirmationDecision.confirmationRequest.id,
+        wouldExecuteAction: false,
+      },
+      reason: "unknown_ui_intent",
+    },
+    {
+      name: "malformed",
+      intent: {
+        type: "approve_confirmation_requested",
+        confirmationRequestId: confirmationDecision.confirmationRequest.id,
+        wouldExecuteAction: false,
+      },
+      reason: "malformed_ui_intent",
+    },
+    {
+      name: "explicit execution attempt",
+      intent: approvedIntentFor(confirmationDecision.confirmationRequest, {
+        wouldExecuteAction: true,
+      }),
+      reason: "approval_would_execute",
+    },
+  ];
+
+  for (const { name, intent, reason } of failureCases) {
+    const issued = issuer.issue({
+      confirmationRequest: confirmationDecision.confirmationRequest,
+      uiIntent: intent,
+    });
+
+    assert.equal(issued.ok, false, name);
+    assert.equal(issued.status, "blocked", name);
+    assert.equal(issued.reason, reason, name);
+    assert.equal(issued.receipt, null, name);
+    assert.equal(issued.confirmationReceiptId, null, name);
+    assert.equal(issued.approvalDoesNotExecute, true, name);
+    assert.equal(issued.wouldExecuteAction, false, name);
+    assert.equal(issued.actionExecuted, false, name);
+    assert.equal(issued.adapterCalled, false, name);
+    assert.equal(issued.executorCalled, false, name);
+    assert.deepEqual(issued.performedEffects, [], name);
+  }
+
+  const nullInput = issuer.issue(null);
+  assert.equal(nullInput.ok, false);
+  assert.equal(nullInput.reason, "malformed_confirmation_request");
+});
+
+test("receipt issuer requires exact approved intent match and freshness", async () => {
+  const engine = new DefaultPolicyEngine(rules, () => now);
+  const action = request({
+    kind: "send_over_network",
+    scope: "network:send",
+    dataBoundary: "external",
+    impacts: ["external_communication"],
+    permissionGrants: [
+      grantFor({ scope: "network:send", dataBoundary: "external" }),
+    ],
+  });
+  const confirmationDecision = await engine.evaluate(action);
+
+  assert.ok(confirmationDecision.confirmationRequest);
+
+  const issuer = new DefaultConfirmationReceiptIssuer(() => now);
+
+  for (const [name, intent] of [
+    [
+      "actionId",
+      approvedIntentFor(confirmationDecision.confirmationRequest, {
+        actionId: "different-action",
+      }),
+    ],
+    [
+      "kind",
+      approvedIntentFor(confirmationDecision.confirmationRequest, {
+        actionKind: "persist_local_memory",
+      }),
+    ],
+    [
+      "scope",
+      approvedIntentFor(confirmationDecision.confirmationRequest, {
+        scope: "memory:write",
+      }),
+    ],
+    [
+      "purpose",
+      approvedIntentFor(confirmationDecision.confirmationRequest, {
+        purpose: "different_purpose",
+      }),
+    ],
+    [
+      "risk",
+      approvedIntentFor(confirmationDecision.confirmationRequest, {
+        risk: "low",
+      }),
+    ],
+    [
+      "sensitivity",
+      approvedIntentFor(confirmationDecision.confirmationRequest, {
+        sensitivity: "sensitive",
+      }),
+    ],
+    [
+      "dataBoundary",
+      approvedIntentFor(confirmationDecision.confirmationRequest, {
+        dataBoundary: "local_ephemeral",
+      }),
+    ],
+    [
+      "retention",
+      approvedIntentFor(confirmationDecision.confirmationRequest, {
+        retention: "expires_at",
+      }),
+    ],
+    [
+      "impacts",
+      approvedIntentFor(confirmationDecision.confirmationRequest, {
+        impacts: ["privacy_sensitive"],
+      }),
+    ],
+  ]) {
+    const issued = issuer.issue({
+      confirmationRequest: confirmationDecision.confirmationRequest,
+      uiIntent: intent,
+    });
+
+    assert.equal(issued.ok, false, name);
+    assert.equal(issued.reason, "confirmation_ui_intent_mismatch", name);
+  }
+
+  const staleApproval = issuer.issue({
+    confirmationRequest: confirmationDecision.confirmationRequest,
+    uiIntent: approvedIntentFor(confirmationDecision.confirmationRequest, {
+      approvedAt: "2026-06-04T07:59:59.999Z",
+    }),
+  });
+
+  assert.equal(staleApproval.ok, false);
+  assert.equal(staleApproval.reason, "approval_intent_stale");
+
+  const expiredIssuer = new DefaultConfirmationReceiptIssuer(
+    () => "2026-06-04T08:05:00.000Z",
+  );
+  const expiredRequest = expiredIssuer.issue({
+    confirmationRequest: confirmationDecision.confirmationRequest,
+    uiIntent: approvedIntentFor(confirmationDecision.confirmationRequest),
+  });
+
+  assert.equal(expiredRequest.ok, false);
+  assert.equal(expiredRequest.reason, "confirmation_request_expired");
 });
 
 test("requires confirmation for external communication even below high risk", async () => {

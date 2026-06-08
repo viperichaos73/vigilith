@@ -19,6 +19,16 @@ export {
   createRuntimeAuditTrace,
   summarizeRuntimeAuditTrace,
 } from "./runtime-audit-trace.ts";
+export {
+  canRuntimeReadinessGateAcceptFutureWork,
+  createRuntimeReadinessGate,
+  createRuntimeReadinessGates,
+  runtimeReadinessGateCatalog,
+  runtimeReadinessCapabilities,
+  runtimeReadinessNoRuntimeApiBoundary,
+  stopRuntimeReadinessGate,
+  stopRuntimeReadinessGates,
+} from "./runtime-readiness-gates.ts";
 export type {
   Disposable,
   Identifier,
@@ -45,3 +55,24 @@ export type {
   TracePolicySnapshot,
   TraceRetentionSummary,
 } from "./runtime-audit-trace.ts";
+export type {
+  RuntimeReadinessAuditRequirement,
+  RuntimeReadinessBlockReason,
+  RuntimeReadinessCapability,
+  RuntimeReadinessGate,
+  RuntimeReadinessGateCatalog,
+  RuntimeReadinessGateCatalogEntry,
+  RuntimeReadinessGateInput,
+  RuntimeReadinessGateInputMap,
+  RuntimeReadinessGateMap,
+  RuntimeReadinessGatesInput,
+  RuntimeReadinessGatesModel,
+  RuntimeReadinessMissingRequirement,
+  RuntimeReadinessNoRuntimeApiBoundary,
+  RuntimeReadinessPolicyRequirement,
+  RuntimeReadinessRequirementStage,
+  RuntimeReadinessRetentionRequirement,
+  RuntimeReadinessStatus,
+  RuntimeReadinessStopReason,
+  RuntimeReadinessVisibleControlRequirement,
+} from "./runtime-readiness-gates.ts";

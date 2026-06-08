@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vigilith Agent Kernel Inspector</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f7f4ec;
+      --surface: #fffdf8;
+      --surface-muted: #efe6d6;
+      --text: #211b13;
+      --muted: #6f6255;
+      --line: #dfd3bf;
+      --green: #166534;
+      --green-soft: #dcfce7;
+      --amber: #a16207;
+      --amber-soft: #fef3c7;
+      --red: #b91c1c;
+      --red-soft: #fee2e2;
+      --blue: #1d4ed8;
+      --blue-soft: #dbeafe;
+      font-family:
+        "Avenir Next", Avenir, "Trebuchet MS", "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 14% 10%, rgba(244, 180, 92, 0.22), transparent 32rem),
+        linear-gradient(135deg, #f7f4ec 0%, #efe7d7 100%);
+      color: var(--text);
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .page {
+      width: min(1220px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 26px 0 42px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 18px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+
+    h1 {
+      max-width: 820px;
+      font-size: clamp(1.7rem, 4vw, 2.5rem);
+      line-height: 1.05;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    h2 {
+      font-size: 1rem;
+      line-height: 1.25;
+      font-weight: 760;
+    }
+
+    h3 {
+      font-size: 0.92rem;
+      line-height: 1.25;
+      font-weight: 730;
+    }
+
+    code {
+      border-radius: 6px;
+      padding: 1px 5px;
+      background: var(--surface-muted);
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-size: 0.88em;
+    }
+
+    .subtitle {
+      margin-top: 9px;
+      max-width: 880px;
+      color: var(--muted);
+      line-height: 1.58;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      min-height: 28px;
+      align-items: center;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      padding: 4px 10px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 720;
+      white-space: nowrap;
+    }
+
+    .badge.safe {
+      border-color: #86efac;
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .badge.review,
+    .badge.dry-run {
+      border-color: #f1c77c;
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .badge.blocked {
+      border-color: #fecaca;
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .boundary-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 1px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--line);
+      margin-bottom: 18px;
+    }
+
+    .boundary-card {
+      min-height: 78px;
+      padding: 12px;
+      background: rgba(255, 253, 248, 0.94);
+    }
+
+    .boundary-card strong {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 0.86rem;
+    }
+
+    .boundary-card span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.38;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(340px, 0.9fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .column {
+      display: grid;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .panel {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255, 253, 248, 0.96);
+      box-shadow: 0 18px 40px rgba(72, 58, 37, 0.08);
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(250, 246, 237, 0.82);
+    }
+
+    .panel-body {
+      display: grid;
+      gap: 14px;
+      padding: 16px;
+    }
+
+    .summary {
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: minmax(136px, 0.42fr) minmax(0, 1fr);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .kv dt,
+    .kv dd {
+      margin: 0;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      overflow-wrap: anywhere;
+    }
+
+    .kv dt {
+      background: var(--surface-muted);
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 760;
+      text-transform: uppercase;
+    }
+
+    .kv dd {
+      line-height: 1.45;
+    }
+
+    .kv dt:last-of-type,
+    .kv dd:last-of-type {
+      border-bottom: 0;
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+
+    .table th,
+    .table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+
+    .table th {
+      background: var(--surface-muted);
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+    }
+
+    .table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .card-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .mini-card {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fffaf0;
+    }
+
+    .timeline {
+      display: grid;
+      gap: 0;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .timeline li {
+      display: grid;
+      grid-template-columns: 124px minmax(0, 1fr);
+      gap: 12px;
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .timeline li:last-child {
+      border-bottom: 0;
+    }
+
+    .timeline time {
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.35;
+    }
+
+    .timeline p {
+      margin-top: 5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .control {
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 12px;
+      background: var(--surface-muted);
+      color: var(--muted);
+      font-weight: 740;
+      cursor: not-allowed;
+    }
+
+    .control.primary {
+      border-color: #86efac;
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 920px) {
+      .hero,
+      .grid,
+      .boundary-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .kv {
+        grid-template-columns: 1fr;
+      }
+
+      .kv dt {
+        border-bottom: 0;
+        padding-bottom: 3px;
+      }
+
+      .kv dd {
+        padding-top: 3px;
+      }
+
+      .timeline li {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div>
+        <h1>Synthetic agent kernel inspector</h1>
+        <p class="subtitle">Framework-neutral local fixture for inspecting the agent-kernel chain from planner draft through capability lookup, task graph dry run, policy result, and runtime audit trace summary. This checked-in HTML uses synthetic/dry-run data only: no sensing/no adapter/no model/no execution.</p>
+      </div>
+      <div class="badge-row" aria-label="Inspector safety state">
+        <span class="badge safe">synthetic fixtures only</span>
+        <span class="badge dry-run">dry-run only</span>
+        <span class="badge review">approval does not execute</span>
+      </div>
+    </header>
+
+    <section class="boundary-grid" aria-label="Agent kernel inspector safety boundary">
+      <div class="boundary-card">
+        <strong>synthetic/dry-run data only</strong>
+        <span>local synthetic fixture</span>
+      </div>
+      <div class="boundary-card">
+        <strong>no sensing</strong>
+        <span>Real sensing available: false</span>
+      </div>
+      <div class="boundary-card">
+        <strong>no model</strong>
+        <span>Model invocation allowed: false</span>
+      </div>
+      <div class="boundary-card">
+        <strong>no adapter</strong>
+        <span>Adapter invocation allowed: false</span>
+      </div>
+      <div class="boundary-card">
+        <strong>no execution</strong>
+        <span>Action execution allowed: false</span>
+      </div>
+      <div class="boundary-card">
+        <strong>approval does not execute</strong>
+        <span>Confirmation receipt created: false</span>
+      </div>
+    </section>
+
+    <div class="grid">
+      <div class="column">
+        <section class="panel" aria-label="Inspector boundary">
+    <div class="panel-header">
+      <h2>Inspector boundary</h2>
+      <div class="badge-row"><span class="badge safe">no sensing</span><span class="badge safe">no adapter</span><span class="badge safe">no model</span><span class="badge safe">no execution</span></div>
+    </div>
+    <div class="panel-body"><p class="summary">The checked-in HTML is an inert local fixture. UI approval remains an intent-only review state and cannot become execution.</p>
+    <dl class="kv"><dt>Generated at</dt><dd>2026-06-07T09:00:04.000Z</dd><dt>Data source</dt><dd>synthetic fixtures only</dd><dt>Dry-run only</dt><dd>true</dd><dt>Real runner connected</dt><dd>false</dd><dt>Remote transmission allowed</dt><dd>false</dd><dt>Sensitive persistence allowed</dt><dd>false</dd><dt>Approval does not execute</dt><dd>true</dd></dl></div>
+  </section>
+        <section class="panel" aria-label="Planner draft">
+    <div class="panel-header">
+      <h2>Planner draft</h2>
+      <div class="badge-row"><span class="badge safe">plan only</span><span class="badge safe">risk: low</span></div>
+    </div>
+    <div class="panel-body"><p class="summary">The Vigilith-native planner records a draft only. It does not invoke a model, adapter, runner, or executor.</p>
+    <dl class="kv"><dt>Plan id</dt><dd>plan-agent-kernel</dd><dt>Created at</dt><dd>2026-06-07T09:00:00.000Z</dd><dt>Intent</dt><dd>propose-action: Draft a local note from minimized synthetic context.</dd><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Step count</dt><dd>1</dd><dt>Policy evaluation required</dt><dd>true</dd><dt>Model invocation allowed</dt><dd>false</dd><dt>Adapter invocation allowed</dt><dd>false</dd><dt>Action execution allowed</dt><dd>false</dd></dl>
+    <h3>Required capabilities</h3>
+    <div class="card-list"><section class="mini-card" aria-label="local-draft.create">
+    <div class="badge-row">
+      <span class="badge review">policy required</span>
+      <span class="badge safe">personal</span>
+    </div>
+    <h3>local-draft.create</h3>
+    <dl class="kv"><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Data boundary</dt><dd>local ephemeral</dd><dt>Retention</dt><dd>session</dd><dt>Policy evaluation required</dt><dd>true</dd></dl>
+  </section></div>
+    <h3>Steps</h3>
+    <div class="card-list"><section class="mini-card" aria-label="Prepare local draft">
+    <div class="badge-row">
+      <span class="badge">step 0</span>
+      <span class="badge safe">risk: low</span>
+      <span class="badge review">policy gated</span>
+    </div>
+    <h3>Prepare local draft</h3>
+    <dl class="kv"><dt>Step id</dt><dd>step-local-draft</dd><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Sensitivity</dt><dd>personal</dd><dt>Data boundary</dt><dd>local ephemeral</dd><dt>Retention</dt><dd>session</dd><dt>Impacts</dt><dd>none</dd><dt>Dangerous reasons</dt><dd>none</dd><dt>Required capabilities</dt><dd>local-draft.create</dd><dt>Policy evaluation required</dt><dd>true</dd></dl>
+  </section></div>
+    <h3>Policy requirements</h3>
+    <div class="card-list"><section class="mini-card" aria-label="policy-requirement-local-draft">
+    <div class="badge-row">
+      <span class="badge safe">allowed</span>
+      <span class="badge review">policy evaluation required</span>
+    </div>
+    <dl class="kv"><dt>Requirement id</dt><dd>policy-requirement-local-draft</dd><dt>Step id</dt><dd>step-local-draft</dd><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Risk</dt><dd>low</dd><dt>Sensitivity</dt><dd>personal</dd><dt>Data boundary</dt><dd>local ephemeral</dd><dt>Retention</dt><dd>session</dd><dt>Required outcome</dt><dd>allowed</dd></dl>
+  </section></div></div>
+  </section>
+        <section class="panel" aria-label="Capability lookup">
+    <div class="panel-header">
+      <h2>Capability lookup</h2>
+      <div class="badge-row"><span class="badge safe">provider neutral</span><span class="badge dry-run">dry-run only</span></div>
+    </div>
+    <div class="panel-body"><p class="summary">Capability manifests are metadata for policy and task graph composition. They do not create sensing, adapter, model, or execution authority.</p>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Capability</th>
+          <th>Status</th>
+          <th>Policy</th>
+          <th>Boundary</th>
+        </tr>
+      </thead>
+      <tbody><tr>
+    <td>local-draft.create<br><span class="summary">create_local_draft</span></td>
+    <td><span class="badge safe">found</span><br>manifest_found</td>
+    <td>policyRequired: true, bypassAllowed: false, requiresConfirmation: false</td>
+    <td>personal / local ephemeral / session<br><span class="summary">provider-neutral, policy-engine-required, dry-run-only, no-bypass, no-execution</span></td>
+  </tr></tbody>
+    </table></div>
+  </section>
+      </div>
+      <div class="column">
+        <section class="panel" aria-label="Task graph nodes">
+    <div class="panel-header">
+      <h2>Task graph nodes</h2>
+      <div class="badge-row"><span class="badge dry-run">dry run</span><span class="badge safe">executed: false</span></div>
+    </div>
+    <div class="panel-body"><dl class="kv"><dt>Graph id</dt><dd>task-graph-agent-kernel</dd><dt>Created at</dt><dd>2026-06-07T09:00:02.000Z</dd><dt>Planner decision</dt><dd>plan-agent-kernel:decision</dd><dt>Execution mode</dt><dd>dry run</dd><dt>Policy evaluation required</dt><dd>true</dd><dt>Executed</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd><dt>Edge count</dt><dd>0</dd></dl>
+    <div class="card-list"><section class="mini-card" aria-label="Prepare local draft">
+    <div class="badge-row">
+      <span class="badge dry-run">dry run</span>
+      <span class="badge safe">policy: allowed</span>
+      <span class="badge safe">executed: false</span>
+    </div>
+    <h3>Prepare local draft</h3>
+    <dl class="kv"><dt>Node id</dt><dd>task-node-local-draft</dd><dt>Action</dt><dd>create_local_draft (action-local-draft)</dd><dt>Action type</dt><dd>local.draft.preview</dd><dt>Capability</dt><dd>local-draft.create</dd><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Risk</dt><dd>low</dd><dt>Sensitivity</dt><dd>personal</dd><dt>Data boundary</dt><dd>local ephemeral</dd><dt>Retention</dt><dd>session</dd><dt>Permission grants</dt><dd>grant-local-draft</dd><dt>Policy requirement</dt><dd>policy-requirement-local-draft</dd><dt>Policy decision</dt><dd>action-local-draft:policy</dd><dt>Result reason</dt><dd>Synthetic task graph dry run recorded zero performed effects.</dd><dt>Recorded at</dt><dd>2026-06-07T09:00:03.000Z</dd><dt>Executed</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd><dt>Constraints</dt><dd>policy-engine-required, dry-run-only, no-execution</dd></dl>
+  </section></div></div>
+  </section>
+        <section class="panel" aria-label="Policy/dry-run result">
+    <div class="panel-header">
+      <h2>Policy/dry-run result</h2>
+      <div class="badge-row"><span class="badge safe">allowed without confirmation</span><span class="badge dry-run">dry-run only</span></div>
+    </div>
+    <div class="panel-body"><dl class="kv"><dt>Result id</dt><dd>policy-dry-run-local-draft</dd><dt>Action id</dt><dd>action-local-draft</dd><dt>Task node</dt><dd>task-node-local-draft</dd><dt>Policy decision</dt><dd>action-local-draft:policy</dd><dt>Evaluated at</dt><dd>2026-06-07T09:00:01.000Z</dd><dt>Policy outcome</dt><dd>allowed</dd><dt>Matched rule</dt><dd>synthetic-agent-kernel-dry-run</dd><dt>Reason</dt><dd>synthetic_policy_allows_dry_run_only</dd><dt>Requires confirmation</dt><dd>false</dd><dt>Dry-run status</dt><dd>dry run</dd><dt>Dry-run summary</dt><dd>Synthetic task graph dry run recorded zero performed effects.</dd><dt>Policy evaluation required</dt><dd>true</dd><dt>Approval does not execute</dt><dd>true</dd><dt>Would execute</dt><dd>false</dd><dt>Action executed</dt><dd>false</dd><dt>Adapter called</dt><dd>false</dd><dt>Executor called</dt><dd>false</dd><dt>Confirmation receipt created</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd><dt>Constraints</dt><dd>policy-engine-required, dry-run-only, approval-does-not-execute, no-execution</dd></dl></div>
+  </section>
+        <section class="panel" aria-label="Runtime audit trace summary">
+    <div class="panel-header">
+      <h2>Runtime audit trace summary</h2>
+      <div class="badge-row"><span class="badge safe">in memory only</span><span class="badge safe">redacted</span><span class="badge dry-run">dry-run summary</span></div>
+    </div>
+    <div class="panel-body"><dl class="kv"><dt>Trace id</dt><dd>trace-agent-kernel</dd><dt>Created at</dt><dd>2026-06-07T09:00:00.000Z</dd><dt>Purpose</dt><dd>Trace a synthetic Vigilith-native planner to capability to task graph dry-run chain.</dd><dt>Event count</dt><dd>3</dd><dt>Latest at</dt><dd>2026-06-07T09:00:03.000Z</dd><dt>Policy outcomes</dt><dd>allowed</dd><dt>Permission grants</dt><dd>grant-local-draft</dd><dt>Revoked grants</dt><dd>none</dd><dt>Dry-run statuses</dt><dd>not applicable, dry run</dd><dt>Action dry-run count</dt><dd>1</dd><dt>Storage</dt><dd>in memory only</dd><dt>Sensitive details redacted</dt><dd>true</dd><dt>Raw sensitive content included</dt><dd>false</dd><dt>Actions executed</dt><dd>false</dd><dt>External transmission</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd></dl>
+    <ol class="timeline"><li>
+    <time datetime="2026-06-07T09:00:00.000Z">2026-06-07T09:00:00.000Z</time>
+    <div>
+      <div class="badge-row">
+        <span class="badge">planner</span>
+        <span class="badge safe">info</span>
+        <span class="badge safe">risk: low</span>
+      </div>
+      <h3>Planner draft recorded</h3>
+      <p>Planner drafted a local-only plan with shared policy metadata and no model invocation.</p>
+      <p>Related: plan-agent-kernel, plan-agent-kernel:decision. Sensitive details redacted: true.</p>
+    </div>
+  </li><li>
+    <time datetime="2026-06-07T09:00:02.000Z">2026-06-07T09:00:02.000Z</time>
+    <div>
+      <div class="badge-row">
+        <span class="badge">task</span>
+        <span class="badge safe">info</span>
+        <span class="badge safe">risk: low</span>
+      </div>
+      <h3>Task graph candidate assembled</h3>
+      <p>Task graph candidate was assembled from planner metadata and capability manifest lookup only.</p>
+      <p>Related: task-graph-agent-kernel, task-node-local-draft, local-draft.create. Sensitive details redacted: true.</p>
+    </div>
+  </li><li>
+    <time datetime="2026-06-07T09:00:03.000Z">2026-06-07T09:00:03.000Z</time>
+    <div>
+      <div class="badge-row">
+        <span class="badge">action</span>
+        <span class="badge dry-run">dry run</span>
+        <span class="badge safe">risk: low</span>
+      </div>
+      <h3>Action dry run recorded</h3>
+      <p>Task graph dry run routed a local draft proposal without adapter or executor execution.</p>
+      <p>Related: action-local-draft, local-draft.create, task-node-local-draft. Sensitive details redacted: true.</p>
+    </div>
+  </li></ol></div>
+  </section>
+        <section class="panel" aria-label="Inspector review controls">
+    <div class="panel-header">
+      <h2>Inspector review controls</h2>
+      <div class="badge-row"><span class="badge review">intent only</span><span class="badge safe">disabled</span></div>
+    </div>
+    <div class="panel-body"><p class="summary">These disabled controls document UI review intents only. They cannot approve execution, issue receipts, call adapters, or change runtime state.</p>
+    <div class="controls" aria-label="Disabled agent kernel inspector controls">
+      <button class="control primary" type="button" disabled>Approve intent only (disabled; approval does not execute; would execute: false)</button>
+      <button class="control" type="button" disabled>Deny intent only (disabled; approval does not execute; would execute: false)</button>
+      <button class="control" type="button" disabled>Review audit intent only (disabled; approval does not execute; would execute: false)</button>
+      <button class="control" type="button" disabled>Pause intent only (disabled; approval does not execute; would execute: false)</button>
+    </div></div>
+  </section>
+      </div>
+    </div>
+
+    <p class="footer-note">Development fixture rendered from <code>@vigilith/ui</code>. Opening this file does not request permissions, call a model, connect adapters, sense content, transmit data, persist sensitive content, issue receipts, or execute actions.</p>
+  </main>
+</body>
+</html>

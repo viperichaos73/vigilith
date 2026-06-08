@@ -133,6 +133,12 @@ importers:
 
   packages/memory: {}
 
+  packages/model-provider:
+    dependencies:
+      '@vigilith/permissions':
+        specifier: workspace:*
+        version: link:../permissions
+
   packages/perception: {}
 
   packages/permissions: {}

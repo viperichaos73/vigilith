@@ -1,0 +1,14 @@
+{
+  "name": "@vigilith/model-provider",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Provider-neutral model request and mock provider contracts",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@vigilith/permissions": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,4 +1,21 @@
 export {
+  runSyntheticAgentKernel,
+  runSyntheticAgentKernelSummary,
+  syntheticAgentKernelDefaultCreatedAt,
+  syntheticAgentKernelDefaultEvaluatedAt,
+  syntheticAgentKernelDefaultGrantExpiresAt,
+  syntheticAgentKernelDefaultGrantGrantedAt,
+  syntheticAgentKernelDefaultPlannedAt,
+  syntheticAgentKernelDefaultRecordedAt,
+} from "./synthetic-agent-kernel-runner.ts";
+export type {
+  SyntheticAgentKernelInvocationSummary,
+  SyntheticAgentKernelResult,
+  SyntheticAgentKernelRunnerInput,
+  SyntheticAgentKernelSafetyBoundary,
+  SyntheticAgentKernelSummary,
+} from "./synthetic-agent-kernel-runner.ts";
+export {
   createSyntheticScenarioBrowserModel,
   createSyntheticScenarioBrowserModelFromSummaries,
   syntheticScenarioBrowserOrder,

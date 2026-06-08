@@ -33,6 +33,11 @@ const fixtures = [
     html: ui.renderInteractiveDevUiShellHtml(state),
     validate: validateInteractiveFixture,
   },
+  {
+    path: "examples/local-agent-kernel-inspector/index.html",
+    html: ui.renderAgentKernelInspectorHtml(ui.mockAgentKernelInspectorModel),
+    validate: validateAgentKernelInspectorFixture,
+  },
 ];
 
 let hasDrift = false;
@@ -88,6 +93,7 @@ async function importSource(sourcePath) {
 
 function validateSyntheticFixture(html, fixturePath) {
   assertNoPattern(html, /<script\b/i, fixturePath, "inline scripts");
+  assertNoStaticApiPatterns(html, fixturePath);
   assertContains(html, "synthetic fixtures only", fixturePath);
   assertContains(html, "approval does not execute", fixturePath);
 }
@@ -112,6 +118,49 @@ function validateInteractiveFixture(html, fixturePath) {
     [/\bnavigator\.clipboard\b/i, "clipboard"],
     [/\bnavigator\.mediaDevices\b/i, "mediaDevices"],
     [/\bnavigator\.storage\b/i, "navigator.storage"],
+    [/\bgetUserMedia\b/i, "getUserMedia"],
+    [/\bgetDisplayMedia\b/i, "getDisplayMedia"],
+    [/\bserviceWorker\b/i, "serviceWorker"],
+  ]) {
+    assertNoPattern(html, pattern, fixturePath, label);
+  }
+}
+
+function validateAgentKernelInspectorFixture(html, fixturePath) {
+  assertNoPattern(html, /<script\b/i, fixturePath, "inline scripts");
+  assertNoStaticApiPatterns(html, fixturePath);
+
+  for (const text of [
+    "synthetic/dry-run data only",
+    "synthetic fixtures only",
+    "approval does not execute",
+    "no sensing",
+    "no adapter",
+    "no model",
+    "no execution",
+    "Planner draft",
+    "Capability lookup",
+    "Task graph nodes",
+    "Policy/dry-run result",
+    "Runtime audit trace summary",
+  ]) {
+    assertContains(html, text, fixturePath);
+  }
+}
+
+function assertNoStaticApiPatterns(html, fixturePath) {
+  for (const [pattern, label] of [
+    [/\bfetch\b/i, "network fetch"],
+    [/\bXMLHttpRequest\b/i, "XMLHttpRequest"],
+    [/\bWebSocket\b/i, "WebSocket"],
+    [/\bsendBeacon\b/i, "sendBeacon"],
+    [/\blocalStorage\b/i, "localStorage"],
+    [/\bsessionStorage\b/i, "sessionStorage"],
+    [/\bindexedDB\b/i, "indexedDB"],
+    [/\bdocument\s*\.\s*cookie\b/i, "document.cookie"],
+    [/\bnavigator\s*\.\s*clipboard\b/i, "clipboard"],
+    [/\bnavigator\s*\.\s*mediaDevices\b/i, "mediaDevices"],
+    [/\bnavigator\s*\.\s*storage\b/i, "navigator.storage"],
     [/\bgetUserMedia\b/i, "getUserMedia"],
     [/\bgetDisplayMedia\b/i, "getDisplayMedia"],
     [/\bserviceWorker\b/i, "serviceWorker"],

@@ -1,4 +1,5 @@
 export { mockUiState } from "./mock-state.ts";
+export { mockAgentKernelInspectorModel } from "./mock-agent-kernel-inspector.ts";
 export {
   createUiIntentLog,
   createUiIntentLogItem,
@@ -9,6 +10,7 @@ export {
 export {
   evaluateUiIntentRuntimeBoundary,
 } from "./runtime-intent-boundary.ts";
+export { renderAgentKernelInspectorHtml } from "./agent-kernel-inspector-html.ts";
 export { renderInteractiveDevUiShellHtml } from "./interactive-shell.ts";
 export { renderSyntheticDevUiHtml } from "./static-html.ts";
 export {
@@ -85,6 +87,34 @@ export type {
   UiIntentLogItem,
   UiIntentLogItemBase,
   ApprovalUiIntentLogItem,
+  AgentKernelCapabilityLookupModel,
+  AgentKernelCapabilityLookupStatus,
+  AgentKernelCapabilityPolicyModel,
+  AgentKernelDataBoundary,
+  AgentKernelInspectorBoundaryModel,
+  AgentKernelInspectorModel,
+  AgentKernelInspectorReviewControlModel,
+  AgentKernelInspectorReviewControlsModel,
+  AgentKernelInspectorSource,
+  AgentKernelInterventionMode,
+  AgentKernelPermissionRetention,
+  AgentKernelPlanBoundaryModel,
+  AgentKernelPlanIntentModel,
+  AgentKernelPlanPolicyRequirementModel,
+  AgentKernelPlanRiskSummaryModel,
+  AgentKernelPlanStepModel,
+  AgentKernelPlannerDraftModel,
+  AgentKernelPolicyDryRunResultModel,
+  AgentKernelRequiredCapabilityModel,
+  AgentKernelRuntimeAuditTraceSummaryModel,
+  AgentKernelRuntimeAuditTraceTimelineItemModel,
+  AgentKernelTaskGraphEdgeModel,
+  AgentKernelTaskGraphModel,
+  AgentKernelTaskGraphNodeModel,
+  AgentKernelTaskNodeDryRunStatus,
+  AgentKernelTraceDryRunStatus,
+  AgentKernelTraceStage,
+  AgentKernelTraceStorage,
   UiIntentLogModel,
   UiIntentSink,
   UiRiskLevel,

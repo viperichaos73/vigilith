@@ -88,3 +88,27 @@ events must show `approvalDoesNotExecute: true`, `wouldExecuteAction: false`,
 and zero performed effects. Revoke and pause events remain visible even when
 the owning permission or runtime system has not yet confirmed the actual state
 change.
+
+## Agent Kernel Inspector
+
+The agent kernel inspector in `@vigilith/ui` is a framework-neutral projection
+for local development review of planner draft, capability lookup, task graph
+nodes, policy/dry-run result, and runtime audit trace summary. It accepts
+synthetic fixture data only and renders a checked-in static HTML fixture with
+no scripts or real API calls.
+
+Inspector trace summaries must keep the same audit safety rules as the main
+timeline:
+
+- Show stable planner, capability, task, action, policy, and trace ids.
+- Show canonical policy outcomes separately from UI display outcomes.
+- Show `executed: false`, zero performed effects, and dry-run status.
+- Keep sensitive details redacted and raw sensitive content excluded.
+- Preserve visible "no sensing/no adapter/no model/no execution" copy.
+- Keep approval controls disabled and labeled as intent-only; approval does
+  not execute or create a confirmation receipt.
+
+The inspector is not a runtime runner, confirmation issuer, permission system,
+model bridge, adapter bridge, or executor. Any future live inspector must
+receive already-redacted runtime summaries and still route proposed actions
+through policy before any execution path could exist.

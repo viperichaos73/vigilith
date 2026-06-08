@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   InMemoryMemoryStore,
   MemoryPolicyError,
+  evaluatePersistentMemoryWriteBoundary,
 } from "./index.ts";
 
 const now = "2026-06-04T08:00:00.000Z";
@@ -39,6 +40,83 @@ function entry(overrides = {}) {
     content: { theme: "dark" },
     ...overrides,
   };
+}
+
+function persistentBoundary(overrides = {}) {
+  const boundary = {
+    runtimeState: "active",
+    evaluatedAt: now,
+    encryption: {
+      required: true,
+      keyState: "available",
+      keyId: "memory-key-1",
+      algorithm: "contract-only",
+      createdAt: "2026-06-04T06:00:00.000Z",
+    },
+    grant: {
+      state: "granted",
+      id: "grant-1",
+      scope: "user_preferences",
+      purpose: "personalization",
+      maxSensitivity: "personal",
+      dataBoundary: "local_persistent",
+      retention: "expires_at",
+      grantedAt: "2026-06-04T06:00:00.000Z",
+      expiresAt: "2026-06-05T08:00:00.000Z",
+    },
+    policy: {
+      outcome: "allowed",
+      evaluatedAt: now,
+      reason: "active_grant_and_policy_allow_action",
+      actionKind: "persist_local_memory",
+      dataBoundary: "local_persistent",
+      retention: "expires_at",
+      confirmationReceiptId: "receipt-1",
+    },
+    retentionCleanup: {
+      state: "not_required",
+      targets: [],
+    },
+    revocationCleanup: {
+      state: "completed",
+      targets: ["primary_store", "index", "embedding", "cache", "backup"],
+      completedAt: "2026-06-04T07:55:00.000Z",
+    },
+  };
+
+  const result = {
+    ...boundary,
+    ...overrides,
+    encryption: {
+      ...boundary.encryption,
+      ...overrides.encryption,
+    },
+    policy: {
+      ...boundary.policy,
+      ...overrides.policy,
+    },
+    retentionCleanup: {
+      ...boundary.retentionCleanup,
+      ...overrides.retentionCleanup,
+    },
+    revocationCleanup: {
+      ...boundary.revocationCleanup,
+      ...overrides.revocationCleanup,
+    },
+  };
+
+  if (Object.hasOwn(overrides, "grant")) {
+    if (overrides.grant === undefined) {
+      delete result.grant;
+    } else {
+      result.grant = {
+        ...boundary.grant,
+        ...overrides.grant,
+      };
+    }
+  }
+
+  return result;
 }
 
 async function recallAll(store, scope = "user_preferences") {
@@ -526,4 +604,211 @@ test("clears session-retained entries", async () => {
 
   await store.clearSession();
   assert.deepEqual(await recallAll(store, "session"), []);
+});
+
+test("allows a persistent write only when the encrypted boundary is ready", () => {
+  assert.deepEqual(
+    evaluatePersistentMemoryWriteBoundary(entry(), persistentBoundary()),
+    {
+      outcome: "allowed",
+      status: "ready",
+      reason: "persistent_write_allowed",
+      evaluatedAt: now,
+      constraints: [
+        "encrypt_at_rest_before_persistence",
+        "require_active_scope_purpose_grant",
+        "evaluate_policy_immediately_before_write",
+        "block_writes_until_required_cleanup_completes",
+        "store_minimized_non_raw_memory_only",
+      ],
+    },
+  );
+});
+
+test("persistent write fails closed without encryption requirement or usable key", () => {
+  const cases = [
+    [
+      persistentBoundary({ encryption: { required: false } }),
+      "encryption_required",
+      "locked",
+    ],
+    [
+      persistentBoundary({ encryption: { keyState: "missing" } }),
+      "no_persistent_key",
+      "locked",
+    ],
+    [
+      persistentBoundary({ encryption: { keyState: "locked" } }),
+      "persistent_key_locked",
+      "locked",
+    ],
+    [
+      persistentBoundary({ encryption: { keyState: "rotation_required" } }),
+      "persistent_key_rotation_required",
+      "locked",
+    ],
+  ];
+
+  for (const [boundary, reason, status] of cases) {
+    const decision = evaluatePersistentMemoryWriteBoundary(entry(), boundary);
+    assert.equal(decision.outcome, "blocked");
+    assert.equal(decision.status, status);
+    assert.equal(decision.reason, reason);
+  }
+});
+
+test("persistent write fails closed without an active matching grant", () => {
+  const cases = [
+    [
+      persistentBoundary({ grant: undefined }),
+      "no_active_persistence_grant",
+    ],
+    [
+      persistentBoundary({ grant: { state: "denied" } }),
+      "persistence_denied",
+    ],
+    [
+      persistentBoundary({
+        grant: {
+          state: "revoked",
+          revokedAt: "2026-06-04T07:30:00.000Z",
+        },
+        revocationCleanup: {
+          state: "completed",
+          targets: ["primary_store"],
+          completedAt: "2026-06-04T07:45:00.000Z",
+        },
+      }),
+      "persistence_grant_revoked",
+    ],
+    [
+      persistentBoundary({
+        grant: {
+          state: "expired",
+          expiresAt: "2026-06-04T07:59:00.000Z",
+        },
+      }),
+      "persistence_grant_expired",
+    ],
+  ];
+
+  for (const [boundary, reason] of cases) {
+    const decision = evaluatePersistentMemoryWriteBoundary(entry(), boundary);
+    assert.equal(decision.outcome, "blocked");
+    assert.equal(decision.status, "denied");
+    assert.equal(decision.reason, reason);
+  }
+});
+
+test("persistent write fails closed while locked, paused, or waiting cleanup", () => {
+  const cases = [
+    [
+      persistentBoundary({ runtimeState: "locked" }),
+      "persistent_memory_locked",
+      "locked",
+    ],
+    [
+      persistentBoundary({ runtimeState: "paused" }),
+      "persistent_memory_paused",
+      "paused",
+    ],
+    [
+      persistentBoundary({
+        retentionCleanup: {
+          state: "required",
+          targets: ["primary_store", "index"],
+          requiredAt: now,
+        },
+      }),
+      "retention_cleanup_required",
+      "locked",
+    ],
+    [
+      persistentBoundary({
+        revocationCleanup: {
+          state: "required",
+          targets: ["primary_store", "embedding", "backup"],
+          requiredAt: now,
+        },
+      }),
+      "revocation_cleanup_required",
+      "locked",
+    ],
+  ];
+
+  for (const [boundary, reason, status] of cases) {
+    const decision = evaluatePersistentMemoryWriteBoundary(entry(), boundary);
+    assert.equal(decision.outcome, "blocked");
+    assert.equal(decision.status, status);
+    assert.equal(decision.reason, reason);
+  }
+});
+
+test("persistent write fails closed for expired entries and raw sensitive content", () => {
+  assert.equal(
+    evaluatePersistentMemoryWriteBoundary(
+      entry({ expiresAt: "2026-06-04T07:59:00.000Z" }),
+      persistentBoundary(),
+    ).reason,
+    "persistent_entry_expired",
+  );
+
+  for (const contentClassification of rawContentClassifications) {
+    const decision = evaluatePersistentMemoryWriteBoundary(
+      entry({ contentClassification }),
+      persistentBoundary(),
+    );
+    assert.equal(decision.outcome, "blocked");
+    assert.equal(decision.reason, "raw_sensitive_content_not_allowed");
+  }
+
+  assert.equal(
+    evaluatePersistentMemoryWriteBoundary(
+      entry({ sensitivity: "highly_sensitive" }),
+      persistentBoundary({ grant: { maxSensitivity: "highly_sensitive" } }),
+    ).reason,
+    "raw_sensitive_content_not_allowed",
+  );
+});
+
+test("persistent write fails closed when policy or grant boundaries mismatch", () => {
+  const cases = [
+    [
+      persistentBoundary({ grant: { scope: "project:other" } }),
+      "persistence_scope_mismatch",
+    ],
+    [
+      persistentBoundary({ grant: { purpose: "other-purpose" } }),
+      "persistence_purpose_mismatch",
+    ],
+    [
+      persistentBoundary({ grant: { maxSensitivity: "public" } }),
+      "persistence_sensitivity_mismatch",
+    ],
+    [
+      persistentBoundary({ grant: { dataBoundary: "local_ephemeral" } }),
+      "persistence_data_boundary_mismatch",
+    ],
+    [
+      persistentBoundary({
+        grant: { retention: "session" },
+        policy: { retention: "session" },
+      }),
+      "persistence_retention_mismatch",
+    ],
+    [
+      persistentBoundary({ policy: { outcome: "requires_confirmation" } }),
+      "policy_not_allowed",
+    ],
+    [
+      persistentBoundary({ policy: { outcome: "blocked" } }),
+      "policy_not_allowed",
+    ],
+  ];
+
+  for (const [boundary, reason] of cases) {
+    const decision = evaluatePersistentMemoryWriteBoundary(entry(), boundary);
+    assert.equal(decision.outcome, "blocked");
+    assert.equal(decision.reason, reason);
+  }
 });

@@ -186,6 +186,24 @@ belong in the registry. They remain in adapters, services, or application
 composition and still require a current policy-engine decision immediately
 before any downstream execution path.
 
+## Model Provider Contracts
+
+`@vigilith/model-provider` defines provider-neutral model request and response
+metadata only. A request must carry purpose, scope, sensitivity, data boundary,
+retention, permission references, `policyEvaluationRequired: true`, policy
+metadata with bypass forbidden, redaction metadata, and a minimized input
+summary. Raw prompts, full context, messages, screen content, audio, video,
+credentials, secrets, tokens, token balances, and unredacted sensitive input
+are rejected by the request normalizer and by the noop/mock providers.
+
+The current providers are `NoopModelProvider` and `MockModelProvider`.
+`MockModelProvider` returns deterministic synthetic output derived from safe
+summary counts only. Both providers set `modelInvocationPerformed: false`,
+perform no external I/O, retain no input, and do not authorize action
+execution. Real model provider adapters must live outside provider-neutral core
+packages and satisfy [security-readiness.md](security-readiness.md) before any
+invocation path is added.
+
 ## Runtime Audit Trace
 
 `@vigilith/core` defines `RuntimeAuditTrace` as an in-memory contract layer for
@@ -205,6 +223,15 @@ Trace summaries can derive entries compatible with the UI audit timeline, but
 presentation labels such as `asked`, `denied`, and `dry_run` remain display
 outcomes. They do not replace the authorization vocabulary
 `blocked`, `requires_confirmation`, and `allowed`.
+
+`@vigilith/ui` may project planner, capability, task graph, policy/dry-run, and
+runtime audit trace summaries into an agent-kernel inspector view model. That
+inspector is presentation-only and synthetic/dry-run-only unless a future owner
+explicitly supplies a live, policy-controlled source. The checked-in inspector
+HTML must remain static and must not call models, adapters, runners, browser
+permission APIs, storage APIs, network APIs, or executors. Approval controls in
+the inspector are disabled intent-only affordances; they do not create
+confirmation receipts and cannot authorize execution.
 
 ## Confirmation UI
 
