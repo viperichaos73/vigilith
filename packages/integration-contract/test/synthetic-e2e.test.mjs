@@ -6,16 +6,20 @@ import {
   renderInteractiveDevUiShellHtml,
   renderSyntheticDevUiHtml,
 } from "@vigilith/ui";
+import { DefaultConfirmationReceiptIssuer } from "@vigilith/policy-engine";
 
 import {
   createSyntheticScenarioBrowserModel,
   createSyntheticE2eActionEvaluation,
   createSyntheticE2eActionProposal,
   createSyntheticE2eActionRouter,
+  createSyntheticE2eUiState,
   runSyntheticE2eDemo,
   runSyntheticE2eDemoResult,
   runSyntheticE2eScenarioMatrix,
+  syntheticE2eDefaultOccurredAt,
   syntheticE2eInternalPayloadRef,
+  syntheticE2ePolicyRules,
   syntheticScenarioBrowserOrder,
 } from "../src/index.ts";
 
@@ -196,6 +200,196 @@ test("runner UI state cannot turn approval or receipt preview into execution", a
     assert.equal(review.receiptPreview.previewOnly, true, review.id);
     assert.equal(review.receiptPreview.wouldExecute, false, review.id);
     assert.deepEqual(review.receiptPreview.performedEffects, [], review.id);
+  }
+});
+
+test("confirmation receipt only authorizes dry-run policy reevaluation", async () => {
+  const seed = await runSyntheticE2eDemo({
+    actionKind: "create_local_draft",
+    output: "demo_result",
+  });
+  const router = createSyntheticE2eActionRouter({
+    policyRules: {
+      ...syntheticE2ePolicyRules,
+      create_local_draft: {
+        ...syntheticE2ePolicyRules.create_local_draft,
+        confirmation: "requires_confirmation",
+      },
+    },
+  });
+  const initialResult = await router.route(
+    seed.actionProposal,
+    seed.actionEvaluation,
+  );
+  const uiState = createUiStateForSyntheticActionResult(seed, initialResult);
+  const [review] = uiState.confirmationReviews;
+
+  assert.ok(review);
+  assert.ok(initialResult.policyDecision.confirmationRequest);
+  assert.ok(review.receiptPreview);
+  assert.equal(initialResult.policyDecision.outcome, "requires_confirmation");
+  assert.equal(initialResult.status, "requires_confirmation");
+  assert.equal(review.policyOutcome, "requires_confirmation");
+  assert.equal(review.controls.approve.behavior, "emit_intent_only");
+  assert.equal(review.controls.approve.wouldExecuteAction, false);
+  assert.equal(review.receiptPreview.previewOnly, true);
+  assert.equal(review.receiptPreview.approvalDoesNotExecute, true);
+  assert.equal(review.receiptPreview.wouldExecute, false);
+  assert.equal(
+    review.receiptPreview.executionRequiresSeparatePolicyEvaluation,
+    true,
+  );
+  assert.deepEqual(review.receiptPreview.performedEffects, []);
+  assert.deepEqual(uiState.dryRunAction.performedEffects, []);
+
+  const issuer = new DefaultConfirmationReceiptIssuer(
+    () => syntheticE2eDefaultOccurredAt,
+  );
+  const confirmationRequest = initialResult.policyDecision.confirmationRequest;
+
+  for (const [name, controlKey, reason] of [
+    ["deny", "deny", "confirmation_denied"],
+    ["revoke", "revoke", "confirmation_revoked"],
+    ["pause", "pause", "runtime_paused"],
+  ]) {
+    const control = review.controls[controlKey];
+    const denied = issuer.issue({
+      confirmationRequest,
+      uiIntent: {
+        type: control.intentType,
+        confirmationRequestId: confirmationRequest.id,
+        wouldExecuteAction: control.wouldExecuteAction,
+      },
+    });
+
+    assert.equal(denied.ok, false, name);
+    assert.equal(denied.status, "blocked", name);
+    assert.equal(denied.reason, reason, name);
+    assert.equal(denied.receipt, null, name);
+    assert.equal(denied.confirmationReceiptId, null, name);
+    assert.equal(denied.actionExecuted, false, name);
+    assert.equal(denied.adapterCalled, false, name);
+    assert.equal(denied.executorCalled, false, name);
+    assert.deepEqual(denied.performedEffects, [], name);
+  }
+
+  const issued = issuer.issue({
+    confirmationRequest,
+    uiIntent: approvedIntentForReview(confirmationRequest, review),
+  });
+
+  assert.equal(issued.ok, true);
+  assert.equal(issued.status, "issued");
+  assert.equal(issued.approvalDoesNotExecute, true);
+  assert.equal(issued.authorizesOnlyPolicyReevaluation, true);
+  assert.equal(issued.executionRequiresSeparatePolicyEvaluation, true);
+  assert.equal(issued.wouldExecuteAction, false);
+  assert.equal(issued.actionExecuted, false);
+  assert.equal(issued.adapterCalled, false);
+  assert.equal(issued.executorCalled, false);
+  assert.deepEqual(issued.performedEffects, []);
+  assert.ok(issued.receipt);
+  assert.deepEqual(receiptSafetyFields(issued.receipt), {
+    approvalDoesNotExecute: true,
+    authorizesOnlyPolicyReevaluation: true,
+    executionRequiresSeparatePolicyEvaluation: true,
+    wouldExecuteAction: false,
+    performedEffects: [],
+  });
+
+  const reevaluated = await router.route(seed.actionProposal, {
+    ...seed.actionEvaluation,
+    confirmationReceipts: [issued.receipt],
+  });
+  const reevaluatedUi = createUiStateForSyntheticActionResult(
+    seed,
+    reevaluated,
+  );
+
+  assert.equal(reevaluated.gateDecision.outcome, "allowed");
+  assert.equal(reevaluated.policyDecision.outcome, "allowed");
+  assert.equal(
+    reevaluated.policyDecision.reason,
+    "active_grant_and_confirmation_allow_action",
+  );
+  assert.equal(reevaluated.policyDecision.confirmationReceiptId, issued.receipt.id);
+  assert.equal(reevaluated.status, "dry_run");
+  assert.equal(reevaluated.executionPlan.executionMode, "dry_run");
+  assert.equal(reevaluated.executionPlan.executed, false);
+  assert.equal(reevaluated.executed, false);
+  assert.equal("confirmationReceipts" in reevaluated.executionPlan, false);
+  assert.equal(reevaluatedUi.dryRunAction.status, "dry_run");
+  assert.equal(reevaluatedUi.dryRunAction.wouldExecute, false);
+  assert.deepEqual(reevaluatedUi.dryRunAction.performedEffects, []);
+  assert.equal(reevaluatedUi.confirmationReviews[0].policyOutcome, "allowed");
+  assert.equal(
+    reevaluatedUi.confirmationReviews[0].confirmationRequired,
+    false,
+  );
+  assert.equal(
+    reevaluatedUi.confirmationReviews[0].receiptPreview,
+    undefined,
+  );
+
+  const staleConfirmationRequestedAt = "2026-06-04T11:59:59.999Z";
+  const invalidReceipts = [
+    {
+      name: "stale",
+      receipt: {
+        ...issued.receipt,
+        confirmationRequestId: `${seed.actionProposal.actionId}:confirmation:${staleConfirmationRequestedAt}`,
+        confirmationRequestedAt: staleConfirmationRequestedAt,
+        confirmedAt: staleConfirmationRequestedAt,
+        expiresAt: "2026-06-04T12:04:59.999Z",
+      },
+    },
+    {
+      name: "expired",
+      receipt: {
+        ...issued.receipt,
+        expiresAt: syntheticE2eDefaultOccurredAt,
+      },
+    },
+    {
+      name: "revoked",
+      receipt: {
+        ...issued.receipt,
+        revokedAt: syntheticE2eDefaultOccurredAt,
+      },
+    },
+    {
+      name: "mismatched",
+      receipt: {
+        ...issued.receipt,
+        actionKind: "different_action_kind",
+      },
+    },
+  ];
+
+  for (const { name, receipt } of invalidReceipts) {
+    const failed = await router.route(seed.actionProposal, {
+      ...seed.actionEvaluation,
+      confirmationReceipts: [receipt],
+    });
+    const failedUi = createUiStateForSyntheticActionResult(seed, failed);
+
+    assert.equal(failed.gateDecision.outcome, "requires_confirmation", name);
+    assert.equal(
+      failed.gateDecision.reason,
+      "fresh_exact_confirmation_required",
+      name,
+    );
+    assert.equal(failed.policyDecision.confirmationReceiptId, undefined, name);
+    assert.equal(failed.status, "requires_confirmation", name);
+    assert.equal(failed.executed, false, name);
+    assert.equal(failed.executionPlan.executed, false, name);
+    assert.ok(failedUi.confirmationReviews[0].receiptPreview, name);
+    assert.equal(
+      failedUi.confirmationReviews[0].receiptPreview.previewOnly,
+      true,
+      name,
+    );
+    assert.deepEqual(failedUi.dryRunAction.performedEffects, [], name);
   }
 });
 
@@ -382,6 +576,60 @@ test("synthetic scenario browser model exposes dev UI states without capability 
   assert.equal(browser.persistsSensitiveData, false);
   assert.equal(browser.transmitsSensitiveData, false);
 });
+
+function createUiStateForSyntheticActionResult(seed, actionResult) {
+  const [actionGrant] = seed.actionEvaluation.permissionGrants;
+
+  assert.ok(actionGrant);
+
+  return createSyntheticE2eUiState({
+    occurredAt: syntheticE2eDefaultOccurredAt,
+    perceptionGrantId: seed.perceptionGrant.permissionGrantId,
+    actionGrantId: actionGrant.id,
+    eventCandidateId: seed.eventCandidate.id,
+    eventSummary: seed.eventCandidate.summary,
+    snapshot: seed.fixtureFlow.snapshot,
+    actionSensitivity: seed.actionEvaluation.sensitivity,
+    actionDataBoundary: seed.actionEvaluation.dataBoundary,
+    actionImpacts: seed.actionEvaluation.impacts,
+    actionResult,
+  });
+}
+
+function approvedIntentForReview(confirmationRequest, review) {
+  assert.ok(review.receiptPreview);
+
+  return {
+    type: review.controls.approve.intentType,
+    confirmationRequestId: review.receiptPreview.confirmationRequestId,
+    confirmationRequestedAt: review.receiptPreview.confirmationRequestedAt,
+    actionId: review.action.actionId,
+    actionKind: review.action.actionKind,
+    scope: review.action.scope,
+    purpose: review.action.purpose,
+    risk: review.action.risk,
+    sensitivity: review.action.sensitivity,
+    dataBoundary: review.action.dataBoundary,
+    retention: confirmationRequest.retention,
+    impacts: confirmationRequest.impacts,
+    expiresAt: review.receiptPreview.expiresAt,
+    approvedAt: review.receiptPreview.wouldRecordConfirmedAt,
+    approvalDoesNotExecute: review.approvalDoesNotExecute,
+    wouldExecuteAction: review.controls.approve.wouldExecuteAction,
+  };
+}
+
+function receiptSafetyFields(receipt) {
+  return {
+    approvalDoesNotExecute: receipt.approvalDoesNotExecute,
+    authorizesOnlyPolicyReevaluation:
+      receipt.authorizesOnlyPolicyReevaluation,
+    executionRequiresSeparatePolicyEvaluation:
+      receipt.executionRequiresSeparatePolicyEvaluation,
+    wouldExecuteAction: receipt.wouldExecuteAction,
+    performedEffects: receipt.performedEffects,
+  };
+}
 
 function assertHtmlArtifactMatches(name, actual, expected) {
   if (actual === expected) {

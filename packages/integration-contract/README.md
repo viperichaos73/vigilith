@@ -40,6 +40,11 @@ and redacted summaries throughout.
 `runSyntheticAgentKernel()` exposes that chain as a reusable typed runner.
 `runSyntheticAgentKernelSummary()` returns a compact typed summary for examples,
 smoke checks, and docs.
+`createAgentKernelInspectorModelFromSyntheticResult()` converts the typed
+runner result into the agent-kernel inspector presentation contract without
+connecting a real model, adapter, runtime, executor, persistence, or network.
+`createSyntheticAgentKernelInspectorModel()` runs the same synthetic fixture
+and returns that inspector model for local HTML fixture generation.
 
 Inputs:
 

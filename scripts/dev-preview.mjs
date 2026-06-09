@@ -7,19 +7,47 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const previewHost = "127.0.0.1";
 export const defaultPreviewPort = 4173;
-export const previewRelativePath =
-  "examples/local-interactive-dev-ui-shell/index.html";
-export const servedPreviewPaths = Object.freeze(["/", "/index.html"]);
+export const previewFixtures = Object.freeze([
+  Object.freeze({
+    id: "interactive",
+    label: "Local interactive dev UI shell",
+    relativePath: "examples/local-interactive-dev-ui-shell/index.html",
+    routes: Object.freeze(["/", "/interactive"]),
+  }),
+  Object.freeze({
+    id: "agent-kernel",
+    label: "Local agent-kernel inspector",
+    relativePath: "examples/local-agent-kernel-inspector/index.html",
+    routes: Object.freeze(["/agent-kernel"]),
+  }),
+  Object.freeze({
+    id: "synthetic",
+    label: "Local synthetic dev UI",
+    relativePath: "examples/local-synthetic-dev-ui/index.html",
+    routes: Object.freeze(["/synthetic"]),
+  }),
+  Object.freeze({
+    id: "readiness",
+    label: "Local runtime readiness dashboard",
+    relativePath: "examples/local-readiness-dashboard/index.html",
+    routes: Object.freeze(["/readiness"]),
+  }),
+]);
+export const previewRelativePath = previewFixtures[0].relativePath;
+export const servedPreviewPaths = Object.freeze(
+  previewFixtures.flatMap((fixture) => fixture.routes),
+);
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = resolve(dirname(scriptPath), "..");
 
 export const safetyBoundaries = Object.freeze([
-  "checked-in static HTML fixture only",
+  "checked-in static HTML fixtures only",
   "binds local-only to 127.0.0.1",
   "no real sensing, sensors, adapters, or action execution",
   "no outbound network calls, persistence, credentials, or tokens",
   "approval in the page remains an in-page intent and never executes",
+  "only the fixed preview route allowlist is served",
 ]);
 
 const responseHeaders = Object.freeze({
@@ -32,10 +60,18 @@ const responseHeaders = Object.freeze({
 });
 
 export function getPreviewFilePath(root = repoRoot) {
-  const filePath = resolve(root, previewRelativePath);
+  return getPreviewFixtureFilePath(previewFixtures[0], root);
+}
+
+export function getPreviewFixtureFilePath(fixture, root = repoRoot) {
+  const filePath = resolve(root, fixture.relativePath);
   const relativePath = relative(root, filePath);
 
-  if (relativePath.startsWith("..") || relativePath === "") {
+  if (
+    relativePath.startsWith("..") ||
+    relativePath === "" ||
+    resolve(root, relativePath) !== filePath
+  ) {
     throw new Error("Preview fixture path must stay inside the repository.");
   }
 
@@ -52,21 +88,46 @@ export async function assertPreviewFile(filePath = getPreviewFilePath()) {
   await access(filePath, constants.R_OK);
 }
 
-export async function describePreviewTarget(root = repoRoot) {
-  const filePath = getPreviewFilePath(root);
-  await assertPreviewFile(filePath);
+export async function describePreviewTargets(root = repoRoot) {
+  const targets = [];
+
+  for (const fixture of previewFixtures) {
+    const filePath = getPreviewFixtureFilePath(fixture, root);
+    await assertPreviewFile(filePath);
+    targets.push({
+      id: fixture.id,
+      label: fixture.label,
+      routes: fixture.routes,
+      relativePath: fixture.relativePath,
+      filePath,
+      fileUrl: pathToFileURL(filePath).href,
+      openInstruction: `Open ${filePath} directly in a browser, or run pnpm dev:preview for a local-only HTTP preview.`,
+    });
+  }
 
   return {
-    filePath,
-    fileUrl: pathToFileURL(filePath).href,
-    openInstruction: `Open ${filePath} directly in a browser, or run pnpm dev:preview for a local-only HTTP preview.`,
+    targets,
     safetyBoundaries,
   };
 }
 
-export function createPreviewServer({
-  previewFilePath = getPreviewFilePath(),
-} = {}) {
+export async function describePreviewTarget(root = repoRoot) {
+  const description = await describePreviewTargets(root);
+  const [target] = description.targets;
+
+  return {
+    ...target,
+    safetyBoundaries: description.safetyBoundaries,
+  };
+}
+
+export function getPreviewFixtureByPath(pathname) {
+  return (
+    previewFixtures.find((fixture) => fixture.routes.includes(pathname)) ?? null
+  );
+}
+
+export function createPreviewServer({ root = repoRoot } = {}) {
   return createServer(async (request, response) => {
     try {
       const method = request.method ?? "GET";
@@ -81,18 +142,20 @@ export function createPreviewServer({
       }
 
       const requestUrl = new URL(request.url ?? "/", `http://${previewHost}`);
+      const fixture = getPreviewFixtureByPath(requestUrl.pathname);
 
-      if (!servedPreviewPaths.includes(requestUrl.pathname)) {
+      if (!fixture) {
         response.writeHead(404, {
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "no-store",
         });
         response.end(
-          "Not found. This runner only serves the checked-in local interactive dev UI shell at / or /index.html.\n",
+          "Not found. This runner only serves the checked-in local preview fixture allowlist at /, /interactive, /agent-kernel, /synthetic, or /readiness.\n",
         );
         return;
       }
 
+      const previewFilePath = getPreviewFixtureFilePath(fixture, root);
       const body = await readFile(previewFilePath);
       response.writeHead(200, {
         ...responseHeaders,
@@ -120,15 +183,15 @@ export function createPreviewServer({
 export async function startPreviewServer({
   host = previewHost,
   port = defaultPreviewPort,
-  previewFilePath = getPreviewFilePath(),
+  root = repoRoot,
 } = {}) {
   if (host !== previewHost) {
     throw new Error(`Dev preview must bind local-only to ${previewHost}.`);
   }
 
-  await assertPreviewFile(previewFilePath);
+  const targets = await describePreviewTargets(root);
 
-  const server = createPreviewServer({ previewFilePath });
+  const server = createPreviewServer({ root });
 
   await new Promise((resolveListen, rejectListen) => {
     const onError = (error) => {
@@ -154,7 +217,8 @@ export async function startPreviewServer({
     host,
     port: actualPort,
     url: `http://${host}:${actualPort}/`,
-    previewFilePath,
+    targets: targets.targets,
+    previewFilePath: targets.targets[0].filePath,
     safetyBoundaries,
   };
 }
@@ -218,7 +282,12 @@ function printUsage() {
   pnpm dev:preview -- --file
 
 Preview target:
-  ${previewRelativePath}
+${previewFixtures
+  .map(
+    (fixture) =>
+      `  ${fixture.routes.join(", ")} -> ${fixture.relativePath}`,
+  )
+  .join("\n")}
 
 Safety boundary:
 ${safetyBoundaries.map((boundary) => `  - ${boundary}`).join("\n")}
@@ -234,14 +303,21 @@ async function runCli() {
   }
 
   if (options.mode === "file") {
-    const target = await describePreviewTarget();
-    console.log("Vigilith local interactive dev UI shell");
-    console.log(`File: ${target.filePath}`);
-    console.log(`File URL: ${target.fileUrl}`);
-    console.log(target.openInstruction);
+    const description = await describePreviewTargets();
+    console.log("Vigilith local dev preview fixtures");
+    console.log("");
+    for (const target of description.targets) {
+      console.log(target.label);
+      console.log(`Routes: ${target.routes.join(", ")}`);
+      console.log(`Checked-in fixture: ${target.relativePath}`);
+      console.log(`File: ${target.filePath}`);
+      console.log(`File URL: ${target.fileUrl}`);
+      console.log(target.openInstruction);
+      console.log("");
+    }
     console.log("");
     console.log("Safety boundary:");
-    for (const boundary of target.safetyBoundaries) {
+    for (const boundary of description.safetyBoundaries) {
       console.log(`- ${boundary}`);
     }
     return;
@@ -249,10 +325,16 @@ async function runCli() {
 
   const preview = await startPreviewServer({ port: options.port });
 
-  console.log("Vigilith local interactive dev UI shell");
+  console.log("Vigilith local dev preview");
   console.log(`Local-only preview: ${preview.url}`);
-  console.log(`Serving checked-in fixture: ${preview.previewFilePath}`);
   console.log(`Bound host: ${preview.host}`);
+  console.log("");
+  console.log("Routes:");
+  for (const target of preview.targets) {
+    console.log(
+      `- ${target.routes.map((route) => `http://${preview.host}:${preview.port}${route}`).join(", ")} -> ${target.relativePath}`,
+    );
+  }
   console.log("");
   console.log("Safety boundary:");
   for (const boundary of preview.safetyBoundaries) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-import { readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -19,9 +19,21 @@ if ([...args].some((arg) => arg !== "--write" && arg !== "--check")) {
 const integrationContract = await importSource(
   "packages/integration-contract/src/index.ts",
 );
+const core = await importSource("packages/core/src/index.ts");
 const ui = await importSource("packages/ui/src/index.ts");
 
 const state = await integrationContract.runSyntheticE2eDemo();
+const agentKernelInspectorModel =
+  await integrationContract.createSyntheticAgentKernelInspectorModel();
+const readinessDashboardModel = ui.createRuntimeReadinessDashboardViewModel(
+  core.createRuntimeReadinessGates(),
+);
+const requiredPreviewFixturePaths = Object.freeze([
+  "examples/local-synthetic-dev-ui/index.html",
+  "examples/local-interactive-dev-ui-shell/index.html",
+  "examples/local-agent-kernel-inspector/index.html",
+  "examples/local-readiness-dashboard/index.html",
+]);
 const fixtures = [
   {
     path: "examples/local-synthetic-dev-ui/index.html",
@@ -35,18 +47,36 @@ const fixtures = [
   },
   {
     path: "examples/local-agent-kernel-inspector/index.html",
-    html: ui.renderAgentKernelInspectorHtml(ui.mockAgentKernelInspectorModel),
+    html: ui.renderAgentKernelInspectorHtml(agentKernelInspectorModel),
     validate: validateAgentKernelInspectorFixture,
   },
+  {
+    path: "examples/local-readiness-dashboard/index.html",
+    html: ui.renderRuntimeReadinessDashboardHtml(readinessDashboardModel),
+    validate: validateReadinessDashboardFixture,
+  },
 ];
+const generatedFixturePaths = new Set(fixtures.map((fixture) => fixture.path));
+const optionalReadinessDashboardFixturePaths =
+  await discoverOptionalReadinessDashboardFixturePaths();
 
 let hasDrift = false;
+
+for (const requiredPath of requiredPreviewFixturePaths) {
+  if (!generatedFixturePaths.has(requiredPath)) {
+    throw new Error(`Missing required preview fixture validation: ${requiredPath}`);
+  }
+}
 
 for (const fixture of fixtures) {
   fixture.validate(fixture.html, fixture.path);
 
   const fixturePath = join(repoRoot, fixture.path);
-  const checkedInHtml = await readFile(fixturePath, "utf8");
+  const checkedInHtml = await readCheckedInFixture(fixturePath, fixture.path);
+
+  if (!writeFixtures) {
+    fixture.validate(checkedInHtml, fixture.path);
+  }
 
   if (checkedInHtml === fixture.html) {
     console.log(`ok ${fixture.path}`);
@@ -74,6 +104,12 @@ for (const fixture of fixtures) {
   console.error(`  generated:  ${JSON.stringify(diff.generatedSnippet)}`);
 }
 
+for (const fixturePath of optionalReadinessDashboardFixturePaths) {
+  const checkedInHtml = await readFile(join(repoRoot, fixturePath), "utf8");
+  validateOptionalReadinessDashboardFixture(checkedInHtml, fixturePath);
+  console.log(`ok ${fixturePath}`);
+}
+
 if (hasDrift && !writeFixtures) {
   console.error(
     "\nDev UI fixture drift detected. Run `node scripts/check-dev-ui-fixtures.mjs --write` to regenerate the local HTML fixtures.",
@@ -92,60 +128,90 @@ async function importSource(sourcePath) {
 }
 
 function validateSyntheticFixture(html, fixturePath) {
+  assertPreviewSafetyRegressionBoundary(html, fixturePath);
   assertNoPattern(html, /<script\b/i, fixturePath, "inline scripts");
-  assertNoStaticApiPatterns(html, fixturePath);
   assertContains(html, "synthetic fixtures only", fixturePath);
-  assertContains(html, "approval does not execute", fixturePath);
 }
 
 function validateInteractiveFixture(html, fixturePath) {
+  assertPreviewSafetyRegressionBoundary(html, fixturePath);
   assertContains(
     html,
     "No network, storage, device, adapter, or executor API is connected.",
     fixturePath,
   );
-  assertContains(html, "approval does not execute", fixturePath);
-
-  for (const [pattern, label] of [
-    [/\bfetch\s*\(/i, "network fetch"],
-    [/\bXMLHttpRequest\b/i, "XMLHttpRequest"],
-    [/\bWebSocket\b/i, "WebSocket"],
-    [/\bsendBeacon\s*\(/i, "sendBeacon"],
-    [/\blocalStorage\b/i, "localStorage"],
-    [/\bsessionStorage\b/i, "sessionStorage"],
-    [/\bindexedDB\b/i, "indexedDB"],
-    [/\bdocument\.cookie\b/i, "document.cookie"],
-    [/\bnavigator\.clipboard\b/i, "clipboard"],
-    [/\bnavigator\.mediaDevices\b/i, "mediaDevices"],
-    [/\bnavigator\.storage\b/i, "navigator.storage"],
-    [/\bgetUserMedia\b/i, "getUserMedia"],
-    [/\bgetDisplayMedia\b/i, "getDisplayMedia"],
-    [/\bserviceWorker\b/i, "serviceWorker"],
-  ]) {
-    assertNoPattern(html, pattern, fixturePath, label);
-  }
 }
 
 function validateAgentKernelInspectorFixture(html, fixturePath) {
+  assertPreviewSafetyRegressionBoundary(html, fixturePath);
   assertNoPattern(html, /<script\b/i, fixturePath, "inline scripts");
-  assertNoStaticApiPatterns(html, fixturePath);
 
   for (const text of [
     "synthetic/dry-run data only",
     "synthetic fixtures only",
-    "approval does not execute",
-    "no sensing",
-    "no adapter",
-    "no model",
-    "no execution",
     "Planner draft",
     "Capability lookup",
     "Task graph nodes",
     "Policy/dry-run result",
     "Runtime audit trace summary",
+    "Model invocation count",
+    "Adapter invocation count",
+    "Executor invocation count",
+    "Raw sensitive content included",
+    "Actions executed",
   ]) {
     assertContains(html, text, fixturePath);
   }
+
+  for (const text of [
+    "Model invocation count</dt><dd>0</dd>",
+    "Adapter invocation count</dt><dd>0</dd>",
+    "Runtime invocation count</dt><dd>0</dd>",
+    "Executor invocation count</dt><dd>0</dd>",
+    "Executed</dt><dd>false</dd>",
+    "Performed effects</dt><dd>0</dd>",
+    "Raw sensitive content included</dt><dd>false</dd>",
+  ]) {
+    assertContains(html, text, fixturePath);
+  }
+}
+
+function validateReadinessDashboardFixture(html, fixturePath) {
+  assertPreviewSafetyRegressionBoundary(html, fixturePath);
+  assertNoPattern(html, /<script\b/i, fixturePath, "inline scripts");
+
+  for (const text of [
+    "Runtime readiness dashboard",
+    "provider-neutral",
+    "static renderer",
+    "future work blocked",
+    "real_sensing",
+    "model_invocation",
+    "adapter_io",
+    "persistent_memory",
+    "action_execution",
+    "missing requirements",
+    "visible controls",
+    "policy requirements",
+    "audit requirements",
+    "retention requirements",
+    "pause fail closed",
+    "revoke fail closed",
+    "blocked fail closed",
+    "canAcceptFutureWork false",
+    "no real capability connected",
+  ]) {
+    assertContains(html, text, fixturePath);
+  }
+}
+
+function validateOptionalReadinessDashboardFixture(html, fixturePath) {
+  assertPreviewSafetyRegressionBoundary(html, fixturePath);
+}
+
+function assertPreviewSafetyRegressionBoundary(html, fixturePath) {
+  assertNoStaticApiPatterns(html, fixturePath);
+  assertRequiredSafetyCopy(html, fixturePath);
 }
 
 function assertNoStaticApiPatterns(html, fixturePath) {
@@ -169,6 +235,28 @@ function assertNoStaticApiPatterns(html, fixturePath) {
   }
 }
 
+function assertRequiredSafetyCopy(html, fixturePath) {
+  const pageText = normalizePageText(html);
+
+  for (const [pattern, label] of [
+    [/\bno\s+sensing\b/i, "no sensing"],
+    [/\bno\s+adapter\b/i, "no adapter"],
+    [/\bno\s+model\b/i, "no model"],
+    [/\bno\s+execution\b/i, "no execution"],
+    [/\bapproval\s+does\s+not\s+execute\b/i, "approval does not execute"],
+    [
+      /\bdry[-\s]?run\b|\bexecuted\s*[:=]\s*false\b|\bwould\s+execute\s+false\b/i,
+      "dry-run or executed=false non-execution copy",
+    ],
+  ]) {
+    if (!pattern.test(pageText)) {
+      throw new Error(
+        `${fixturePath} is missing required local-only text: ${label}`,
+      );
+    }
+  }
+}
+
 function assertContains(html, text, fixturePath) {
   if (!html.includes(text)) {
     throw new Error(
@@ -183,6 +271,63 @@ function assertNoPattern(html, pattern, fixturePath, label) {
       `${fixturePath} contains forbidden ${label}. The checked-in dev UI fixtures must remain local-only.`,
     );
   }
+}
+
+async function readCheckedInFixture(fixturePath, displayPath) {
+  try {
+    return await readFile(fixturePath, "utf8");
+  } catch (error) {
+    if (writeFixtures && error?.code === "ENOENT") {
+      return "";
+    }
+
+    throw new Error(
+      `${displayPath} is missing. Run \`node scripts/check-dev-ui-fixtures.mjs --write\` to generate it.`,
+      { cause: error },
+    );
+  }
+}
+
+function normalizePageText(html) {
+  return html
+    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function discoverOptionalReadinessDashboardFixturePaths() {
+  const exampleHtmlPaths = await findExampleIndexHtmlPaths(join(repoRoot, "examples"));
+
+  return exampleHtmlPaths
+    .filter((fixturePath) => !generatedFixturePaths.has(fixturePath))
+    .filter((fixturePath) =>
+      /(?:readiness.*dashboard|dashboard.*readiness)/i.test(fixturePath),
+    )
+    .sort();
+}
+
+async function findExampleIndexHtmlPaths(directory) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const paths = [];
+
+  for (const entry of entries) {
+    const entryPath = join(directory, entry.name);
+
+    if (entry.isDirectory()) {
+      paths.push(...(await findExampleIndexHtmlPaths(entryPath)));
+      continue;
+    }
+
+    if (entry.isFile() && entry.name === "index.html") {
+      paths.push(relative(repoRoot, entryPath).split("\\").join("/"));
+    }
+  }
+
+  return paths;
 }
 
 function firstDifference(left, right) {

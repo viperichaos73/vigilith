@@ -6,11 +6,15 @@ Framework-neutral placeholder for the future Vigilith desktop application.
 
 - Describe a development-only app shell for consent, permission, ambient
   status, and audit views.
+- Compose a kernel preview shell contract from `DesktopAppShellModel`, the
+  synthetic agent-kernel inspector model, and the core runtime readiness gates.
 - Construct a complete synthetic ambient flow for product demonstrations.
 - Expose a runtime placeholder that explicitly blocks real sensing and action
   capabilities.
 - Publish a `DesktopRuntimeBoundaryModel` with explicit `synthetic`,
   `preview`, `real_unavailable`, `paused`, and `blocked` states.
+- Publish the current preview surface as `interactive`, `agent_kernel`, or
+  `synthetic`.
 - Treat the core runtime readiness gates for real sensing, model invocation,
   adapter I/O, persistent memory, and action execution as required entry
   contracts before any real runtime work can be accepted.
@@ -19,8 +23,8 @@ Framework-neutral placeholder for the future Vigilith desktop application.
   unavailable.
 - Keep the future pause, permission review, and audit review controls visible
   as inert UI intents.
-- Model paused, active, review-required, and blocked shell states while keeping
-  safety controls visible.
+- Model paused, active, preview, revoked, and blocked shell states while
+  keeping safety controls visible.
 - Gate future runtime work through `workGate`: pause, revocation, and blocked
   states set `canAcceptFutureWork: false`.
 - Publish security notes suitable for display in developer builds.
@@ -60,6 +64,24 @@ The shell accepts UI state supplied by a caller and returns a presentation
 model. Its controls emit no real actions, and its `safetyDisclosure` must be
 rendered wherever the placeholder shell is shown. Any future action proposal
 must pass through the policy engine immediately before execution.
+
+`createDesktopKernelPreviewShell` is the current framework-neutral kernel
+preview shell contract. It combines the app shell with
+`mockAgentKernelInspectorModel` and a readiness summary derived from
+`createRuntimeReadinessGates`. The contract exposes `currentPreviewSurface`,
+`runtimeBoundary`, `canExecuteActions: false`, and a combined
+`canAcceptFutureWork` that is true only if both the desktop runtime boundary
+and the core readiness gates accept future work. Because the real capability
+gates remain unavailable by default, the composed kernel preview shell fails
+closed even when the desktop boundary can accept synthetic fixture or
+preview-only work.
+
+The kernel preview controls are all `emit_intent_only`. Approval controls
+remain disabled, `approvalDoesNotExecute: true`, and
+`wouldExecuteAction: false`; pause, revoke, and blocked states stop future
+work without granting authority to collect data, call a model, call adapters,
+persist sensitive data, transmit data, use filesystem/shell/network APIs, or
+execute actions.
 
 `createSyntheticAmbientDesktopDemo` links a mock grant, minimized context
 snapshot, event candidate, policy decision, dry-run action, and explainable

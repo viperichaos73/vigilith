@@ -16,7 +16,7 @@ It demonstrates:
 ## Quickstart
 
 The current dev preview surfaces are local fixtures and TypeScript exports,
-with a dependency-free runner for the checked-in interactive shell.
+with a dependency-free runner for a fixed checked-in HTML fixture allowlist.
 
 Preview the interactive shell from the repository root:
 
@@ -24,18 +24,29 @@ Preview the interactive shell from the repository root:
 pnpm dev:preview
 ```
 
-The runner binds only to `127.0.0.1` and serves
-`examples/local-interactive-dev-ui-shell/index.html` at `/` and `/index.html`.
-It does not read real sensors, call adapters, execute actions, persist data, or
-contact external network services. Use `pnpm dev:preview -- --file` to print a
-direct file path and browser-open instructions instead of starting a local HTTP
-server.
+The runner binds only to `127.0.0.1` and serves only these routes:
+
+| Route | Checked-in fixture |
+| --- | --- |
+| `/` or `/interactive` | `examples/local-interactive-dev-ui-shell/index.html` |
+| `/agent-kernel` | `examples/local-agent-kernel-inspector/index.html` |
+| `/synthetic` | `examples/local-synthetic-dev-ui/index.html` |
+| `/readiness` | `examples/local-readiness-dashboard/index.html` |
+
+It does not serve `/index.html`, path traversal attempts, arbitrary repository
+files, generated assets outside the allowlist, or user-provided file paths. It
+does not read real sensors, call adapters, execute actions, persist data, or
+contact external network services. Use `pnpm dev:preview -- --file` to print
+all openable checked-in fixture paths, route mappings, direct `file:` URLs, and
+the safety boundary instead of starting a local HTTP server.
 
 The checked-in HTML fixtures can also be opened directly:
 
 ```sh
 xdg-open examples/local-synthetic-dev-ui/index.html
 xdg-open examples/local-interactive-dev-ui-shell/index.html
+xdg-open examples/local-agent-kernel-inspector/index.html
+xdg-open examples/local-readiness-dashboard/index.html
 ```
 
 The synthetic scenario matrix and scenario browser are TypeScript exports, not
@@ -89,6 +100,12 @@ Open it directly from the repository root:
 xdg-open examples/local-synthetic-dev-ui/index.html
 ```
 
+Or use the local-only preview runner at `/synthetic`:
+
+```sh
+pnpm dev:preview
+```
+
 No dev server is required. The checked-in HTML contains no scripts and has no
 runtime capability.
 
@@ -112,6 +129,8 @@ Or use the local-only preview runner:
 pnpm dev:preview
 ```
 
+The interactive shell is served at `/` and `/interactive`.
+
 The page includes a small inline script only for in-page state changes and the
 local intent log. The script must not use network, storage, clipboard,
 cookies, sensor, desktop, filesystem, adapter, or action-execution APIs.
@@ -120,6 +139,26 @@ Clicking approve, deny, revoke, pause, resume, review permissions, review
 audit, or select scenario may update local demo state or record a local
 intent. It must not execute actions, create real confirmation receipts, change
 real permissions, persist sensitive content, transmit data, or call adapters.
+
+## Local Agent-Kernel Inspector
+
+`examples/local-agent-kernel-inspector` is a checked-in static fixture:
+
+- Page to open: `examples/local-agent-kernel-inspector/index.html`
+- Preview route: `/agent-kernel`
+- State source: synthetic agent-kernel summary data
+
+Open it directly from the repository root:
+
+```sh
+xdg-open examples/local-agent-kernel-inspector/index.html
+```
+
+Or use the local-only preview runner and open `/agent-kernel`. The inspector
+shows synthetic planner, capability, task graph, policy/dry-run, and runtime
+audit state only. Disabled controls remain intent-only examples and cannot
+grant permission, call a model, connect an adapter, persist state, or execute
+an action.
 
 ## Scenario Browser
 
@@ -175,10 +214,11 @@ pnpm examples:write-fixtures
 ```
 
 The fixture check is also part of `pnpm test` so CI fails when
-`examples/local-synthetic-dev-ui/index.html` or
-`examples/local-interactive-dev-ui-shell/index.html` drifts from renderer
-output. The generation path must remain local-only: no network access, adapter
-calls, persistence of sensitive content, or action execution.
+`examples/local-synthetic-dev-ui/index.html`,
+`examples/local-interactive-dev-ui-shell/index.html`, or
+`examples/local-agent-kernel-inspector/index.html` drifts from renderer output.
+The generation path must remain local-only: no network access, adapter calls,
+persistence of sensitive content, or action execution.
 
 When the dev UI changes, also scan the interactive shell for forbidden runtime
 APIs such as `fetch`, `WebSocket`, `localStorage`, `sessionStorage`,

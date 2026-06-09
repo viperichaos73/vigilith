@@ -433,15 +433,15 @@ export function renderAgentKernelInspectorHtml(
       </div>
       <div class="boundary-card">
         <strong>no model</strong>
-        <span>Model invocation allowed: ${escapeHtml(String(model.boundary.modelInvocationAllowed))}</span>
+        <span>Model invocation count: ${escapeHtml(String(model.invocationSummary.modelInvocationCount))}</span>
       </div>
       <div class="boundary-card">
         <strong>no adapter</strong>
-        <span>Adapter invocation allowed: ${escapeHtml(String(model.boundary.adapterInvocationAllowed))}</span>
+        <span>Adapter invocation count: ${escapeHtml(String(model.invocationSummary.adapterInvocationCount))}</span>
       </div>
       <div class="boundary-card">
         <strong>no execution</strong>
-        <span>Action execution allowed: ${escapeHtml(String(model.boundary.actionExecutionAllowed))}</span>
+        <span>Executor invocation count: ${escapeHtml(String(model.invocationSummary.executorInvocationCount))}</span>
       </div>
       <div class="boundary-card">
         <strong>approval does not execute</strong>
@@ -483,6 +483,11 @@ function renderBoundaryPanel(model: AgentKernelInspectorModel): string {
       ["Remote transmission allowed", String(model.boundary.remoteTransmissionAllowed)],
       ["Sensitive persistence allowed", String(model.boundary.sensitivePersistenceAllowed)],
       ["Approval does not execute", String(model.boundary.approvalDoesNotExecute)],
+      ["Route calls", String(model.invocationSummary.routeCalls)],
+      ["Model invocation count", String(model.invocationSummary.modelInvocationCount)],
+      ["Adapter invocation count", String(model.invocationSummary.adapterInvocationCount)],
+      ["Runtime invocation count", String(model.invocationSummary.externalRuntimeInvocationCount)],
+      ["Executor invocation count", String(model.invocationSummary.executorInvocationCount)],
     ])}`,
   );
 }

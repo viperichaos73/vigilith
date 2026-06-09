@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { mockAgentKernelInspectorModel } from "@vigilith/ui";
+
 import {
+  createAgentKernelInspectorModelFromSyntheticResult,
+  createSyntheticAgentKernelInspectorModel,
   runSyntheticAgentKernel,
   runSyntheticAgentKernelSummary,
 } from "../src/index.ts";
@@ -76,4 +80,53 @@ test("synthetic agent-kernel runner preserves dry-run-only policy-gated safety b
   assert.equal(summary.adapterInvocationCount, 0);
   assert.equal(summary.externalRuntimeInvocationCount, 0);
   assert.equal(summary.executorInvocationCount, 0);
+});
+
+test("synthetic agent-kernel runner derives the inspector model contract without live integrations", async () => {
+  const result = await runSyntheticAgentKernel();
+  const model = createAgentKernelInspectorModelFromSyntheticResult({ result });
+  const asyncModel = await createSyntheticAgentKernelInspectorModel();
+
+  assert.deepEqual(asyncModel, model);
+  assert.deepEqual(mockAgentKernelInspectorModel, model);
+  assert.ok(model.plannerDraft);
+  assert.equal(model.plannerDraft.id, result.planDraft.id);
+  assert.equal(model.plannerDraft.boundary.planOnly, true);
+  assert.equal(model.plannerDraft.boundary.modelInvocationAllowed, false);
+  assert.equal(model.plannerDraft.steps.length, 1);
+
+  assert.equal(model.capabilityLookups.length, 1);
+  assert.equal(model.capabilityLookups[0].status, "found");
+  assert.equal(model.capabilityLookups[0].capabilityId, "local-draft.create");
+  assert.equal(model.capabilityLookups[0].executionMode, "dry_run_only");
+  assert.equal(model.capabilityLookups[0].realExecutionAvailable, false);
+
+  assert.equal(model.taskGraph.executionMode, "dry_run");
+  assert.equal(model.taskGraph.executed, false);
+  assert.equal(model.taskGraph.performedEffects, 0);
+  assert.equal(model.taskGraph.nodes.length, 1);
+  assert.equal(model.taskGraph.nodes[0].resultStatus, "dry_run");
+  assert.equal(model.taskGraph.nodes[0].executed, false);
+  assert.equal(model.taskGraph.nodes[0].performedEffects, 0);
+
+  assert.equal(model.policyDryRun.actionExecuted, false);
+  assert.equal(model.policyDryRun.adapterCalled, false);
+  assert.equal(model.policyDryRun.executorCalled, false);
+  assert.deepEqual(model.policyDryRun.performedEffects, []);
+
+  assert.equal(model.runtimeAuditTrace.traceId, "trace-agent-kernel");
+  assert.equal(model.runtimeAuditTrace.storage, "in_memory_only");
+  assert.equal(model.runtimeAuditTrace.actionsExecuted, false);
+  assert.equal(model.runtimeAuditTrace.rawSensitiveContentIncluded, false);
+  assert.deepEqual(model.runtimeAuditTrace.performedEffects, []);
+  assert.equal(model.runtimeAuditTrace.timeline.length, 3);
+  assert.deepEqual(
+    model.runtimeAuditTrace.timeline.map((item) => item.stage),
+    ["planner", "task", "action"],
+  );
+
+  assert.equal(model.invocationSummary.modelInvocationCount, 0);
+  assert.equal(model.invocationSummary.adapterInvocationCount, 0);
+  assert.equal(model.invocationSummary.externalRuntimeInvocationCount, 0);
+  assert.equal(model.invocationSummary.executorInvocationCount, 0);
 });

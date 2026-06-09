@@ -23,6 +23,8 @@ Framework-neutral presentation contracts for Vigilith user experiences.
 - Define an agent-kernel inspector view model for planner draft, capability
   lookup, task graph nodes, policy/dry-run result, and runtime audit trace
   summary, plus an inert static HTML renderer for local synthetic fixtures.
+- Define a provider-neutral runtime readiness dashboard view model and inert
+  static HTML renderer over the core runtime readiness gates.
 - Provide a framework-neutral development UI state machine for local scenario
   selection, permission lifecycle review, confirmation review, pause/resume
   controls, and audit updates.
@@ -105,8 +107,27 @@ of `AgentKernelInspectorModel`. It includes no scripts and must continue to
 show "synthetic/dry-run data only", "synthetic fixtures only", "no sensing",
 "no adapter", "no model", "no execution", and "approval does not execute".
 The checked-in `examples/local-agent-kernel-inspector/index.html` fixture is a
-snapshot of this renderer output and is not a runner, model bridge, adapter
-bridge, permission authority, confirmation issuer, or executor.
+snapshot rendered from the integration-contract synthetic runner-derived
+inspector model and is not a live runner, model bridge, adapter bridge,
+permission authority, confirmation issuer, or executor.
+
+`RuntimeReadinessDashboardViewModel` is a framework-neutral presentation
+contract for `@vigilith/core` runtime readiness gates. It displays the five
+required capability gates: `real_sensing`, `model_invocation`, `adapter_io`,
+`persistent_memory`, and `action_execution`. Each gate shows
+`readinessStatus`, `canAcceptFutureWork`, missing requirements, visible
+controls, policy requirements, audit requirements, and retention requirements.
+The default model from `createRuntimeReadinessGates()` renders every gate as
+unavailable and unable to accept future work. The dashboard also models pause,
+revoke, and blocked states as fail-closed summaries with
+`canAcceptFutureWork: false` for every gate.
+
+`renderRuntimeReadinessDashboardHtml` emits inert static HTML for local review
+of the dashboard view model. It includes no scripts, connects no provider,
+adapter, sensor, memory store, model, desktop framework, or executor, and does
+not persist sensitive content or transmit data. The checked-in
+`examples/local-readiness-dashboard/index.html` fixture is a snapshot of this
+renderer over `createRuntimeReadinessGates()`.
 
 ## Development UI State Machine
 
@@ -191,9 +212,14 @@ synthetic UI state reports only a maximum sensitivity summary and keeps
   `applyDevUiIntent`, and `defaultDevUiScenarios`
 - `AgentKernelInspectorModel` and related agent-kernel inspector view models
 - `mockAgentKernelInspectorModel`
+- `RuntimeReadinessDashboardViewModel` and related readiness dashboard view
+  models
+- `runtimeReadinessDashboardCapabilities`
+- `createRuntimeReadinessDashboardViewModel`
 - `mockUiState`
 - `renderSyntheticDevUiHtml`
 - `renderInteractiveDevUiShellHtml`
 - `renderAgentKernelInspectorHtml`
+- `renderRuntimeReadinessDashboardHtml`
 
 This package contains no desktop shell and performs no sensing or actions.

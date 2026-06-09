@@ -82,7 +82,8 @@ Implemented today:
   confirmation request plus explicit approved UI intent into a revocable,
   expiring receipt for later policy reevaluation only.
 - A dependency-free dev preview runner, `pnpm dev:preview`, that binds only to
-  `127.0.0.1` and serves the checked-in local interactive dev UI shell.
+  `127.0.0.1` and serves only the checked-in local HTML fixture route
+  allowlist.
 - Deterministic tests for policy outcomes, confirmation handling, context
   minimization, perception filtering, capability manifest lookup, task-graph
   dry runs, runtime audit trace safety, action routing, adapter manifests, UI
@@ -138,19 +139,31 @@ The current dev preview surfaces are checked-in local fixtures and TypeScript
 exports. They are not a production desktop runtime, connected sensor surface,
 adapter I/O path, or action executor.
 
-Preview the local interactive dev UI shell with the local-only runner:
+Preview the checked-in local HTML fixtures with the local-only runner:
 
 ```sh
 pnpm dev:preview
 ```
 
-The runner binds only to `127.0.0.1` and serves
-`examples/local-interactive-dev-ui-shell/index.html`. To avoid starting a local
-HTTP server, use:
+The runner binds only to `127.0.0.1` and serves only this fixed allowlist:
+
+| Route | Checked-in fixture |
+| --- | --- |
+| `/` or `/interactive` | `examples/local-interactive-dev-ui-shell/index.html` |
+| `/agent-kernel` | `examples/local-agent-kernel-inspector/index.html` |
+| `/synthetic` | `examples/local-synthetic-dev-ui/index.html` |
+| `/readiness` | `examples/local-readiness-dashboard/index.html` |
+
+It does not serve `/index.html`, path traversal attempts, arbitrary repository
+files, generated assets outside the allowlist, or any user-provided file path.
+To avoid starting a local HTTP server, use:
 
 ```sh
 pnpm dev:preview -- --file
 ```
+
+That command prints every openable checked-in fixture path, direct `file:`
+URL, route mapping, and the safety boundary.
 
 You can also open any checked-in HTML fixture directly:
 
@@ -158,6 +171,7 @@ You can also open any checked-in HTML fixture directly:
 xdg-open examples/local-synthetic-dev-ui/index.html
 xdg-open examples/local-interactive-dev-ui-shell/index.html
 xdg-open examples/local-agent-kernel-inspector/index.html
+xdg-open examples/local-readiness-dashboard/index.html
 ```
 
 The synthetic scenario matrix and scenario browser are TypeScript exports for

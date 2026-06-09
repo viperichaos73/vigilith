@@ -511,6 +511,14 @@ export interface AgentKernelInspectorBoundaryModel {
   readonly explanation: string;
 }
 
+export interface AgentKernelInspectorInvocationSummaryModel {
+  readonly routeCalls: number;
+  readonly modelInvocationCount: 0;
+  readonly adapterInvocationCount: 0;
+  readonly externalRuntimeInvocationCount: 0;
+  readonly executorInvocationCount: 0;
+}
+
 export interface AgentKernelPlanIntentModel {
   readonly id: string;
   readonly mode: AgentKernelInterventionMode;
@@ -764,6 +772,7 @@ export interface AgentKernelInspectorModel {
   readonly synthetic: true;
   readonly safetyBoundary: SafetyBoundaryModel;
   readonly boundary: AgentKernelInspectorBoundaryModel;
+  readonly invocationSummary: AgentKernelInspectorInvocationSummaryModel;
   readonly plannerDraft: AgentKernelPlannerDraftModel;
   readonly capabilityLookups: readonly AgentKernelCapabilityLookupModel[];
   readonly taskGraph: AgentKernelTaskGraphModel;

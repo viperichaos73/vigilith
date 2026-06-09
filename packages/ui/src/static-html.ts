@@ -424,7 +424,7 @@ export function renderSyntheticDevUiHtml(state: UiStateModel): string {
     <header class="topbar">
       <div>
         <h1>Vigilith Local Synthetic Dev UI</h1>
-        <p class="subtitle">${escapeHtml(state.ambientStatus.summary)} This page renders the existing UiStateModel locally, with no connected sensing runtime, no real adapter I/O, and no real action execution path.</p>
+        <p class="subtitle">${escapeHtml(state.ambientStatus.summary)} This page renders the existing UiStateModel locally, with no connected sensing runtime, no real adapter I/O, no model invocation, and no real action execution path. Boundary summary: no sensing/no adapter/no model/no execution.</p>
       </div>
       <div class="badge-row" aria-label="Ambient status">
         ${badge(formatLabel(state.ambientStatus.mode), toneForMode(state.ambientStatus.mode))}

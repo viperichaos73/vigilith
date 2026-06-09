@@ -5,6 +5,7 @@ export {
   type DesktopAppShellModel,
   type DesktopControlModel,
   type DesktopExperienceState,
+  type DesktopPreviewSurface,
   type DesktopSafetyDisclosureModel,
 } from "./app-shell.js";
 export {
@@ -28,6 +29,18 @@ export {
   type DesktopRuntimeWorkBlockReason,
   type DesktopRuntimeWorkGateModel,
 } from "./runtime-boundary.ts";
+export {
+  createDesktopKernelPreviewShell,
+  createDesktopKernelReadinessSummary,
+  type DesktopKernelPreviewCapabilityReadinessSummary,
+  type DesktopKernelPreviewControlIntent,
+  type DesktopKernelPreviewControlModel,
+  type DesktopKernelPreviewShellContract,
+  type DesktopKernelPreviewShellOptions,
+  type DesktopKernelPreviewShellState,
+  type DesktopKernelPreviewWorkAcceptanceModel,
+  type DesktopKernelReadinessSummaryModel,
+} from "./kernel-preview-shell.js";
 export {
   desktopSecurityNotes,
   type DesktopSecurityNote,

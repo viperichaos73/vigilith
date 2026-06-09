@@ -40,6 +40,18 @@ can accept preview-only work only, and neither can execute actions. The
 `real_unavailable`, `paused`, `blocked`, and permission-revoked boundaries
 fail closed and set `canAcceptFutureWork: false`.
 
+The desktop kernel preview shell contract composes `DesktopAppShellModel`, the
+agent-kernel inspector model, and a runtime readiness summary. It exposes the
+current preview surface as `interactive`, `agent_kernel`, or `synthetic`, the
+desktop runtime boundary, `canExecuteActions: false`, and a combined
+`canAcceptFutureWork` that must align with both the desktop runtime boundary
+and the core readiness gates. Active and preview surfaces may accept only
+synthetic fixture or preview-only work at the desktop boundary, while paused,
+revoked, and blocked surfaces fail closed. Since the real capability readiness
+gates default to unavailable, the composed kernel preview shell remains
+blocked from future real runtime work until the documented readiness
+requirements are satisfied.
+
 `packages/core` also publishes runtime readiness gates for
 `real_sensing`, `model_invocation`, `adapter_io`, `persistent_memory`, and
 `action_execution`. These gates are code-level contracts for the entry
@@ -102,10 +114,11 @@ integration, do not invoke a real model, and do not execute actions.
   memory, and action execution unavailable until their visible-control,
   policy, audit, retention, documentation, and test requirements are met.
 - `packages/ui` defines framework-neutral interaction models.
-- `apps/desktop` composes UI state with a desktop runtime boundary model. It
-  has no Electron/Tauri integration, no OS API integration, no real sensing,
-  no real adapter I/O, no real action execution, and controls that emit intents
-  only.
+- `apps/desktop` composes UI state, the agent-kernel inspector, runtime
+  readiness gates, and a desktop runtime boundary model. It has no
+  Electron/Tauri integration, no OS API integration, no real sensing, no model
+  invocation, no real adapter I/O, no filesystem/shell/network execution, no
+  real action execution, and controls that emit intents only.
 - `services` expose local sensing or capability contracts.
 - `adapters` isolate external systems and protocols.
 
@@ -142,6 +155,13 @@ fixture flow. Pause, revocation, and blocked states prevent future runtime work
 from being accepted; visible controls still emit intent records only and do not
 change permissions, collect data, call adapters, or execute actions by
 themselves.
+
+The desktop kernel preview shell adds a presentation-level guard for inspecting
+the agent-kernel chain inside the future shell. It reuses the synthetic
+agent-kernel inspector and core readiness gates, keeps approval controls
+intent-only, reports zero performed effects, and does not connect sensing,
+adapter I/O, model invocation, persistence, filesystem, shell, network, or
+action execution paths.
 
 `@vigilith/integration-contract` exposes the planner-to-capability-to-task
 graph portion of that chain as `runSyntheticAgentKernel()` and
@@ -186,10 +206,10 @@ metadata-only noop/mock model provider contracts, dry-run action routing,
 runtime audit traces, synthetic UI/audit models, reusable synthetic e2e and
 agent-kernel runners, a generated local synthetic dev UI fixture, a local
 interactive dev UI shell, a static agent-kernel inspector fixture, a scenario
-browser model, a desktop placeholder shell, explicit desktop runtime boundary
-contracts, runtime readiness gates for real sensing, model invocation, adapter
-I/O, persistent memory, and action execution, mock-only adapter manifests, and
-synthetic examples.
+browser model, a desktop placeholder shell, a desktop kernel preview shell
+contract, explicit desktop runtime boundary contracts, runtime readiness gates
+for real sensing, model invocation, adapter I/O, persistent memory, and action
+execution, mock-only adapter manifests, and synthetic examples.
 
 Not implemented today: real observation, account connection, storage of
 sensitive context, real model invocation, external I/O, production desktop

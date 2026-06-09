@@ -33,6 +33,9 @@ real sensors or actions:
 - `local-agent-kernel-inspector`: renders a framework-neutral inspector model
   for synthetic planner draft, capability lookup, task graph nodes,
   policy/dry-run result, and runtime audit trace summary.
+- `local-readiness-dashboard`: renders the provider-neutral runtime readiness
+  gates as a static local dashboard showing missing requirements, visible
+  controls, policy, audit, retention, and fail-closed stop states.
 
 Examples use synthetic data only. They do not connect adapters, call services,
 invoke real models, persist sensitive content, transmit data, or execute
@@ -40,16 +43,27 @@ actions.
 
 ## Dev Preview Quickstart
 
-Preview the checked-in interactive dev UI shell from the repository root:
+Preview the checked-in local HTML fixtures from the repository root:
 
 ```sh
 pnpm dev:preview
 ```
 
 The runner is dependency-free, binds only to `127.0.0.1`, and serves only the
-checked-in `examples/local-interactive-dev-ui-shell/index.html` fixture. Use
-`pnpm dev:preview -- --file` to print the direct file path and open
-instructions instead of starting a local HTTP server.
+fixed checked-in fixture route allowlist:
+
+| Route | Checked-in fixture |
+| --- | --- |
+| `/` or `/interactive` | `examples/local-interactive-dev-ui-shell/index.html` |
+| `/agent-kernel` | `examples/local-agent-kernel-inspector/index.html` |
+| `/synthetic` | `examples/local-synthetic-dev-ui/index.html` |
+| `/readiness` | `examples/local-readiness-dashboard/index.html` |
+
+It rejects `/index.html`, path traversal, arbitrary files, generated assets
+outside the allowlist, and user-provided file paths. Use
+`pnpm dev:preview -- --file` to print every direct file path, direct `file:`
+URL, route mapping, and safety boundary instead of starting a local HTTP
+server.
 
 Open any checked-in HTML fixture directly when you do not need the runner:
 
@@ -57,6 +71,7 @@ Open any checked-in HTML fixture directly when you do not need the runner:
 xdg-open examples/local-synthetic-dev-ui/index.html
 xdg-open examples/local-interactive-dev-ui-shell/index.html
 xdg-open examples/local-agent-kernel-inspector/index.html
+xdg-open examples/local-readiness-dashboard/index.html
 ```
 
 The synthetic scenario matrix and scenario browser are TypeScript exports:
@@ -93,20 +108,30 @@ and unknown/unclassified rows without adding sensing, storage, network, or
 action execution.
 
 The local synthetic dev UI is also fixture-only. Its visible review controls
-are disabled, and approval does not execute.
+are disabled, and approval does not execute. The preview runner serves it at
+`/synthetic`.
 
 The local interactive dev UI shell is fixture-only too. It includes a small
 in-page script for local interaction, but it does not use network, storage,
 sensing, provider-adapter, desktop-adapter, or action-execution APIs.
-Approval does not execute.
+Approval does not execute. The preview runner serves it at `/` and
+`/interactive`.
 
 The local agent kernel inspector is fixture-only and static. It shows the
 planner-to-capability-to-task-graph-to-policy-to-audit chain with
 synthetic/dry-run data only, no sensing, no adapter, no model, no execution,
-and disabled intent-only controls. It is not a runner and cannot turn UI
-approval into execution. The fixture currently mirrors the reusable synthetic
-agent-kernel runner's summary model shape; a future renderer adapter can derive
-it directly from the runner if that conversion stays synthetic and local-only.
+and disabled intent-only controls. The preview runner serves it at
+`/agent-kernel`. It is not a runner and cannot turn UI approval into execution.
+The fixture is generated from the reusable synthetic agent-kernel runner's
+typed result through an integration-contract helper, then rendered by
+`@vigilith/ui`.
+
+The local readiness dashboard is fixture-only and static. It renders
+`createRuntimeReadinessGates()` from `@vigilith/core` as a provider-neutral
+readiness view with all five real-capability gates unavailable by default and
+unable to accept future work. Pause, revoke, and blocked summaries fail closed
+for every gate. The fixture does not connect sensing, models, adapters,
+persistent memory, or action execution.
 
 Validate all example TypeScript with:
 

@@ -12,6 +12,11 @@ export {
 } from "./runtime-intent-boundary.ts";
 export { renderAgentKernelInspectorHtml } from "./agent-kernel-inspector-html.ts";
 export { renderInteractiveDevUiShellHtml } from "./interactive-shell.ts";
+export {
+  createRuntimeReadinessDashboardViewModel,
+  renderRuntimeReadinessDashboardHtml,
+  runtimeReadinessDashboardCapabilities,
+} from "./runtime-readiness-dashboard.ts";
 export { renderSyntheticDevUiHtml } from "./static-html.ts";
 export {
   applyDevUiIntent,
@@ -50,6 +55,26 @@ export type {
   RuntimeIntentBoundaryReason,
   RuntimeIntentBoundaryResult,
 } from "./runtime-intent-boundary.ts";
+export type {
+  CreateRuntimeReadinessDashboardViewModelOptions,
+  RuntimeReadinessDashboardBlockReason,
+  RuntimeReadinessDashboardBoundaryViewModel,
+  RuntimeReadinessDashboardCapability,
+  RuntimeReadinessDashboardFailClosedStateViewModel,
+  RuntimeReadinessDashboardGateStopStateViewModel,
+  RuntimeReadinessDashboardGateViewModel,
+  RuntimeReadinessDashboardRequirementCategory,
+  RuntimeReadinessDashboardRequirementStage,
+  RuntimeReadinessDashboardRequirementViewModel,
+  RuntimeReadinessDashboardSourceBoundary,
+  RuntimeReadinessDashboardSourceGate,
+  RuntimeReadinessDashboardSourceMissingRequirement,
+  RuntimeReadinessDashboardSourceModel,
+  RuntimeReadinessDashboardSourceRequirement,
+  RuntimeReadinessDashboardStatus,
+  RuntimeReadinessDashboardStopReason,
+  RuntimeReadinessDashboardViewModel,
+} from "./runtime-readiness-dashboard.ts";
 export type {
   AmbientMode,
   AmbientStatusModel,
@@ -92,6 +117,7 @@ export type {
   AgentKernelCapabilityPolicyModel,
   AgentKernelDataBoundary,
   AgentKernelInspectorBoundaryModel,
+  AgentKernelInspectorInvocationSummaryModel,
   AgentKernelInspectorModel,
   AgentKernelInspectorReviewControlModel,
   AgentKernelInspectorReviewControlsModel,

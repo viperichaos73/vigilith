@@ -14,6 +14,7 @@ test("desktop app shell preserves supplied UI state without executing actions", 
 
   assert.equal(shell.mode, "placeholder");
   assert.equal(shell.experienceState, "active");
+  assert.equal(shell.currentPreviewSurface, "interactive");
   assert.equal(shell.uiState, uiState);
   assert.equal(shell.canExecuteActions, false);
   assert.equal(shell.canAcceptFutureWork, true);
@@ -53,7 +54,16 @@ test("desktop shell models every runtime boundary state", () => {
     active: "synthetic",
     review_required: "preview",
     real_unavailable: "real_unavailable",
+    revoked: "synthetic",
     blocked: "blocked",
+  };
+  const expectedPreviewSurface = {
+    paused: "synthetic",
+    active: "interactive",
+    review_required: "agent_kernel",
+    real_unavailable: "synthetic",
+    revoked: "synthetic",
+    blocked: "synthetic",
   };
 
   for (const state of [
@@ -61,6 +71,7 @@ test("desktop shell models every runtime boundary state", () => {
     "active",
     "review_required",
     "real_unavailable",
+    "revoked",
     "blocked",
   ]) {
     const shell = createDesktopAppShell({}, state);
@@ -68,6 +79,7 @@ test("desktop shell models every runtime boundary state", () => {
 
     assert.equal(shell.experienceState, state);
     assert.equal(shell.runtimeBoundary.status, expectedRuntimeStatus[state]);
+    assert.equal(shell.currentPreviewSurface, expectedPreviewSurface[state]);
     assert.equal(shell.canExecuteActions, false);
     assert.equal(
       shell.canAcceptFutureWork,
@@ -125,8 +137,24 @@ test("desktop shell keeps revoked runtime work blocked while controls emit inten
     },
   );
 
-  assert.equal(shell.experienceState, "active");
+  assert.equal(shell.experienceState, "revoked");
+  assert.equal(shell.currentPreviewSurface, "synthetic");
   assert.equal(shell.runtimeBoundary.permissionRevoked, true);
+  assert.equal(shell.canAcceptFutureWork, false);
+  assert.deepEqual(shell.runtimeBoundary.workGate.blockReasons, [
+    "permission_revoked",
+  ]);
+  assert.ok(shell.controls.every((control) => control.behavior === "emit_intent_only"));
+});
+
+test("desktop shell can expose revoked state as a fail-closed surface", () => {
+  const shell = createDesktopAppShell({}, "revoked");
+
+  assert.equal(shell.experienceState, "revoked");
+  assert.equal(shell.currentPreviewSurface, "synthetic");
+  assert.equal(shell.runtimeBoundary.status, "synthetic");
+  assert.equal(shell.runtimeBoundary.permissionRevoked, true);
+  assert.equal(shell.canExecuteActions, false);
   assert.equal(shell.canAcceptFutureWork, false);
   assert.deepEqual(shell.runtimeBoundary.workGate.blockReasons, [
     "permission_revoked",

@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const packageJson = JSON.parse(
+  await readFile(new URL("../package.json", import.meta.url), "utf8"),
+);
+
+test("root test script keeps workspace, script, and fixture checks wired", () => {
+  assert.equal(
+    packageJson.scripts?.test,
+    "pnpm --recursive --if-present test && node --test scripts/*.test.mjs && pnpm examples:check-fixtures",
+  );
+  assert.equal(
+    packageJson.scripts?.["examples:check-fixtures"],
+    "node scripts/check-dev-ui-fixtures.mjs --check",
+  );
+});

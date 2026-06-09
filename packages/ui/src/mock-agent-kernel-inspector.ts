@@ -7,12 +7,14 @@ const plannedAt = "2026-06-07T09:00:02.000Z";
 const recordedAt = "2026-06-07T09:00:03.000Z";
 const generatedAt = "2026-06-07T09:00:04.000Z";
 const planId = "plan-agent-kernel";
-const planDecisionId = "plan-agent-kernel:decision";
+const planDecisionId =
+  "plan-agent-kernel:decision:2026-06-07T09:00:01.000Z";
 const capabilityId = "local-draft.create";
 const graphId = "task-graph-agent-kernel";
 const taskNodeId = "task-node-local-draft";
 const actionId = "action-local-draft";
 const policyDecisionId = "action-local-draft:policy";
+const policyRequirementId = "step-local-draft:policy";
 const grantId = "grant-local-draft";
 const purpose = "Prepare a local draft for user review.";
 const scope = "local_draft:create";
@@ -51,6 +53,13 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
     explanation:
       "The checked-in HTML is an inert local fixture. UI approval remains an intent-only review state and cannot become execution.",
   },
+  invocationSummary: {
+    routeCalls: 1,
+    modelInvocationCount: 0,
+    adapterInvocationCount: 0,
+    externalRuntimeInvocationCount: 0,
+    executorInvocationCount: 0,
+  },
   plannerDraft: {
     id: planId,
     createdAt,
@@ -59,10 +68,10 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
       mode: "propose-action",
       purpose,
       scope,
-      summary: "Draft a local note from minimized synthetic context.",
+      summary: "Draft a local note from minimized context.",
     },
     explanation:
-      "The Vigilith-native planner records a draft only. It does not invoke a model, adapter, runner, or executor.",
+      "The Vigilith-native planner records a draft only. It does not invoke a model, adapter, or executor.",
     requiredCapabilities: [
       {
         id: capabilityId,
@@ -78,7 +87,7 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
       {
         id: "step-local-draft",
         sequence: 0,
-        title: "Prepare local draft",
+        title: purpose,
         purpose,
         scope,
         risk: "low",
@@ -103,7 +112,7 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
     },
     policyRequirements: [
       {
-        id: "policy-requirement-local-draft",
+        id: policyRequirementId,
         stepId: "step-local-draft",
         scope,
         purpose,
@@ -128,7 +137,7 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
   },
   capabilityLookups: [
     {
-      id: "capability-lookup-local-draft",
+      id: "capability-lookup-local-draft.create",
       status: "found",
       reason: "manifest_found",
       capabilityId,
@@ -152,8 +161,8 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
       constraints: [
         "provider-neutral",
         "policy-engine-required",
-        "dry-run-only",
         "no-bypass",
+        "dry-run-only",
         "no-execution",
       ],
       diagnostics: [],
@@ -183,7 +192,7 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
         retention: "session",
         impacts: [],
         permissionGrantIds: [grantId],
-        policyRequirementId: "policy-requirement-local-draft",
+        policyRequirementId,
         policyEvaluationRequired: true,
         executed: false,
         resultStatus: "dry_run",
@@ -202,7 +211,7 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
     edges: [],
   },
   policyDryRun: {
-    id: "policy-dry-run-local-draft",
+    id: "policy-dry-run-action-local-draft",
     actionId,
     taskNodeId,
     policyDecisionId,
@@ -227,15 +236,15 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
     constraints: [
       "policy-engine-required",
       "dry-run-only",
-      "approval-does-not-execute",
       "no-execution",
+      "approval-does-not-execute",
     ],
   },
   runtimeAuditTrace: {
     traceId: "trace-agent-kernel",
     createdAt,
     purpose:
-      "Trace a synthetic Vigilith-native planner to capability to task graph dry-run chain.",
+      "Trace a synthetic Vigilith-native planner to capability to task graph dry run chain.",
     eventCount: 3,
     eventIds: ["event-planner", "event-task", "event-action"],
     relatedIds: [
@@ -243,14 +252,14 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
       planDecisionId,
       graphId,
       taskNodeId,
-      actionId,
       capabilityId,
+      actionId,
       policyDecisionId,
     ],
     policyOutcomes: ["allowed"],
     permissionGrantIds: [grantId],
     revokedPermissionGrantIds: [],
-    dryRunStatuses: ["not_applicable", "dry_run"],
+    dryRunStatuses: ["not_applicable", "not_applicable", "dry_run"],
     uiIntentTypes: [],
     approvalIntentCount: 0,
     pauseIntentCount: 0,
@@ -262,7 +271,7 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
         occurredAt: createdAt,
         stage: "planner",
         category: "event",
-        title: "Planner draft recorded",
+        title: "planner: planner decision",
         summary:
           "Planner drafted a local-only plan with shared policy metadata and no model invocation.",
         outcome: "info",
@@ -275,9 +284,9 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
         occurredAt: plannedAt,
         stage: "task",
         category: "event",
-        title: "Task graph candidate assembled",
+        title: "task: task candidate",
         summary:
-          "Task graph candidate was assembled from planner metadata and capability manifest lookup only.",
+          "Task graph candidate was assembled from planner policy metadata and capability manifest lookup only.",
         outcome: "info",
         risk: "low",
         relatedIds: [graphId, taskNodeId, capabilityId],
@@ -288,7 +297,7 @@ export const mockAgentKernelInspectorModel: AgentKernelInspectorModel = {
         occurredAt: recordedAt,
         stage: "action",
         category: "action",
-        title: "Action dry run recorded",
+        title: "action: action dry run",
         summary:
           "Task graph dry run routed a local draft proposal without adapter or executor execution.",
         outcome: "dry_run",

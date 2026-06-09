@@ -1,4 +1,12 @@
 export {
+  createAgentKernelInspectorModelFromSyntheticResult,
+  createSyntheticAgentKernelInspectorModel,
+  syntheticAgentKernelInspectorDefaultGeneratedAt,
+} from "./synthetic-agent-kernel-inspector-model.ts";
+export type {
+  AgentKernelInspectorModelFromSyntheticResultInput,
+} from "./synthetic-agent-kernel-inspector-model.ts";
+export {
   runSyntheticAgentKernel,
   runSyntheticAgentKernelSummary,
   syntheticAgentKernelDefaultCreatedAt,

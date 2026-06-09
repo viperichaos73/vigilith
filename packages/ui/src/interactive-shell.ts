@@ -497,7 +497,7 @@ export function renderInteractiveDevUiShellHtml(state: UiStateModel): string {
       <div>
         <p class="eyebrow">Local interactive dev shell</p>
         <h1>Vigilith UiStateModel</h1>
-        <p class="subtitle">${escapeHtml(state.ambientStatus.summary)} The shell is interactive only inside this page: buttons update local demo state or append a UiIntent record, with no real sensing, no real adapter I/O, no real action execution, and approval does not execute.</p>
+        <p class="subtitle">${escapeHtml(state.ambientStatus.summary)} The shell is interactive only inside this page: buttons update local demo state or append a UiIntent record, with no real sensing, no real adapter I/O, no model invocation, no real action execution, and approval does not execute. Boundary summary: no sensing/no adapter/no model/no execution.</p>
       </div>
       <div class="toolbar" aria-label="Local shell controls">
         ${intentButton("Pause", "pause_requested", { tone: "review" })}

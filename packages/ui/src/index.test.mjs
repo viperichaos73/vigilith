@@ -22,9 +22,17 @@ import {
   defaultDevUiScenarios,
 } from "./dev-ui-state-machine.ts";
 import {
+  createRuntimeReadinessDashboardViewModel,
+  renderRuntimeReadinessDashboardHtml,
+} from "./runtime-readiness-dashboard.ts";
+import {
   policyOutcomeToAuditOutcome,
   policyOutcomeToUiState,
 } from "./view-models.ts";
+import {
+  createRuntimeReadinessGates,
+  runtimeReadinessCapabilities,
+} from "../../core/src/index.ts";
 
 const stateMachineNow = "2026-06-04T00:00:00.000Z";
 const stateMachineLater = "2026-06-04T00:01:00.000Z";
@@ -42,6 +50,15 @@ const requiredAgentKernelInspectorSafetyCopy = [
   "no adapter",
   "no model",
   "no execution",
+];
+const requiredReadinessDashboardSafetyCopy = [
+  "provider-neutral",
+  "static renderer",
+  "future work blocked",
+  "no real capability connected",
+  "pause fail closed",
+  "revoke fail closed",
+  "blocked fail closed",
 ];
 const forbiddenInteractiveShellApis = [
   ["fetch", /\bfetch\b/i],
@@ -280,6 +297,10 @@ test("mock agent kernel inspector keeps the full chain synthetic and dry-run onl
   assert.equal(model.boundary.sensitivePersistenceAllowed, false);
   assert.equal(model.boundary.approvalDoesNotExecute, true);
   assert.equal(model.boundary.confirmationReceiptCreated, false);
+  assert.equal(model.invocationSummary.modelInvocationCount, 0);
+  assert.equal(model.invocationSummary.adapterInvocationCount, 0);
+  assert.equal(model.invocationSummary.externalRuntimeInvocationCount, 0);
+  assert.equal(model.invocationSummary.executorInvocationCount, 0);
 
   assert.equal(model.plannerDraft.boundary.planOnly, true);
   assert.equal(model.plannerDraft.boundary.modelInvocationAllowed, false);
@@ -843,11 +864,127 @@ test("agent kernel inspector renderer shows only synthetic dry-run chain", () =>
     "Adapter called</dt><dd>false</dd>",
     "Executor called</dt><dd>false</dd>",
     "Performed effects</dt><dd>0</dd>",
+    "Model invocation count</dt><dd>0</dd>",
+    "Adapter invocation count</dt><dd>0</dd>",
+    "Runtime invocation count</dt><dd>0</dd>",
+    "Executor invocation count</dt><dd>0</dd>",
+    "Raw sensitive content included</dt><dd>false</dd>",
   ]) {
     assert.match(html, new RegExp(requiredText, "i"));
   }
 
   assertAgentKernelInspectorSafetyCopy(html);
+  assertNoScript(html);
+  assertNoStaticHtmlApiBoundary(html);
+});
+
+test("runtime readiness dashboard view model defaults every gate closed", () => {
+  const model = createRuntimeReadinessDashboardViewModel(
+    createRuntimeReadinessGates(),
+  );
+
+  assert.equal(model.kind, "runtime_readiness_dashboard");
+  assert.equal(model.sourceModelKind, "runtime_readiness_gates");
+  assert.equal(model.providerNeutral, true);
+  assert.equal(model.staticRendererOnly, true);
+  assert.equal(model.localOnly, true);
+  assert.equal(model.canAcceptFutureWork, false);
+  assert.equal(model.gateCount, 5);
+  assert.equal(model.unavailableGateCount, 5);
+  assert.deepEqual(
+    model.gates.map((gate) => gate.capability),
+    [...runtimeReadinessCapabilities],
+  );
+
+  for (const gate of model.gates) {
+    assert.equal(gate.kind, "runtime_readiness_dashboard_gate");
+    assert.equal(gate.readinessStatus, "unavailable", gate.capability);
+    assert.equal(gate.canAcceptFutureWork, false, gate.capability);
+    assert.ok(
+      gate.blockReasons.includes("capability_unavailable"),
+      gate.capability,
+    );
+    assert.ok(
+      gate.blockReasons.includes("requirements_missing"),
+      gate.capability,
+    );
+    assert.ok(gate.missingRequirements.length > 0, gate.capability);
+    assert.ok(gate.visibleControls.length > 0, gate.capability);
+    assert.ok(gate.policyRequirements.length > 0, gate.capability);
+    assert.ok(gate.auditRequirements.length > 0, gate.capability);
+    assert.ok(gate.retentionRequirements.length > 0, gate.capability);
+  }
+});
+
+test("runtime readiness dashboard models pause revoke and blocked as fail closed", () => {
+  const readyModel = createRuntimeReadinessDashboardViewModel(
+    createRuntimeReadinessGates({
+      readinessStatus: "ready",
+      gateInputs: {
+        real_sensing: { missingRequirements: [] },
+        model_invocation: { missingRequirements: [] },
+        adapter_io: { missingRequirements: [] },
+        persistent_memory: { missingRequirements: [] },
+        action_execution: { missingRequirements: [] },
+      },
+    }),
+  );
+
+  assert.equal(readyModel.canAcceptFutureWork, true);
+  assert.deepEqual(
+    readyModel.failClosedStates.map((state) => [
+      state.reason,
+      state.readinessStatus,
+      state.canAcceptFutureWork,
+    ]),
+    [
+      ["pause", "paused", false],
+      ["revoke", "revoked", false],
+      ["blocked", "blocked", false],
+    ],
+  );
+
+  for (const state of readyModel.failClosedStates) {
+    assert.equal(state.gateStates.length, 5, state.reason);
+    for (const gateState of state.gateStates) {
+      assert.equal(gateState.canAcceptFutureWork, false, state.reason);
+      assert.equal(gateState.readinessStatus, state.readinessStatus);
+    }
+  }
+});
+
+test("runtime readiness dashboard renderer is static and complete", () => {
+  const model = createRuntimeReadinessDashboardViewModel(
+    createRuntimeReadinessGates(),
+  );
+  const html = renderRuntimeReadinessDashboardHtml(model);
+
+  for (const section of [
+    "Provider-neutral runtime boundary",
+    "Pause, revoke, and blocked fail closed",
+    "Readiness gates",
+  ]) {
+    assert.match(html, new RegExp(section, "i"));
+  }
+
+  for (const capability of runtimeReadinessCapabilities) {
+    assert.match(html, new RegExp(capability, "i"));
+  }
+
+  for (const requiredText of [
+    "readinessStatus",
+    "canAcceptFutureWork</dt><dd>false</dd>",
+    "missing requirements",
+    "visible controls",
+    "policy requirements",
+    "audit requirements",
+    "retention requirements",
+    "Future work remains unavailable",
+  ]) {
+    assert.match(html, new RegExp(requiredText, "i"));
+  }
+
+  assertReadinessDashboardSafetyCopy(html);
   assertNoScript(html);
   assertNoStaticHtmlApiBoundary(html);
 });
@@ -874,6 +1011,20 @@ test("checked-in local agent kernel inspector HTML stays inert and explicit", as
 
   assertNoScript(html);
   assertAgentKernelInspectorSafetyCopy(html);
+  assertNoStaticHtmlApiBoundary(html);
+});
+
+test("checked-in local readiness dashboard HTML stays inert and explicit", async () => {
+  const html = await readFile(
+    new URL(
+      "../../../examples/local-readiness-dashboard/index.html",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+
+  assertNoScript(html);
+  assertReadinessDashboardSafetyCopy(html);
   assertNoStaticHtmlApiBoundary(html);
 });
 
@@ -1243,6 +1394,12 @@ function assertDevUiSafetyCopy(html) {
 
 function assertAgentKernelInspectorSafetyCopy(html) {
   for (const requiredText of requiredAgentKernelInspectorSafetyCopy) {
+    assert.match(html, new RegExp(requiredText, "i"));
+  }
+}
+
+function assertReadinessDashboardSafetyCopy(html) {
+  for (const requiredText of requiredReadinessDashboardSafetyCopy) {
     assert.match(html, new RegExp(requiredText, "i"));
   }
 }

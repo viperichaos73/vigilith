@@ -9,7 +9,13 @@ export type DesktopExperienceState =
   | "active"
   | "review_required"
   | "real_unavailable"
+  | "revoked"
   | "blocked";
+
+export type DesktopPreviewSurface =
+  | "interactive"
+  | "agent_kernel"
+  | "synthetic";
 
 export type DesktopControlIntent =
   | "pause_requested"
@@ -38,12 +44,14 @@ export interface DesktopAppShellOptions {
   readonly experienceState?: DesktopExperienceState;
   readonly runtimeBoundaryStatus?: DesktopRuntimeBoundaryStatus;
   readonly permissionRevoked?: boolean;
+  readonly currentPreviewSurface?: DesktopPreviewSurface;
 }
 
 export interface DesktopAppShellModel<TUiState = unknown> {
   readonly appName: "Vigilith";
   readonly mode: "placeholder";
   readonly experienceState: DesktopExperienceState;
+  readonly currentPreviewSurface: DesktopPreviewSurface;
   readonly runtimeBoundary: DesktopRuntimeBoundaryModel;
   readonly banner: string;
   readonly safetyDisclosure: DesktopSafetyDisclosureModel;
@@ -68,6 +76,7 @@ export function createDesktopAppShell<TUiState>(
     appName: "Vigilith",
     mode: "placeholder",
     experienceState: options.experienceState,
+    currentPreviewSurface: options.currentPreviewSurface,
     runtimeBoundary,
     banner: createBanner(options.experienceState, runtimeBoundary),
     safetyDisclosure: {
@@ -123,6 +132,7 @@ function createBanner(
     active: "Synthetic ambient flow is active.",
     review_required: "A synthetic suggestion requires review.",
     real_unavailable: "Real desktop runtime is unavailable.",
+    revoked: "Synthetic runtime permission was revoked.",
     blocked: "A synthetic proposal is blocked.",
   };
 
@@ -136,20 +146,29 @@ function normalizeAppShellOptions(
     return {
       experienceState: input,
       runtimeBoundaryStatus: runtimeBoundaryStatusForExperienceState(input),
-      permissionRevoked: false,
+      permissionRevoked: input === "revoked",
+      currentPreviewSurface: previewSurfaceForExperienceState(input),
     };
   }
 
   const runtimeBoundaryStatus =
     input.runtimeBoundaryStatus ??
     runtimeBoundaryStatusForExperienceState(input.experienceState ?? "active");
+  const permissionRevoked =
+    input.permissionRevoked ?? input.experienceState === "revoked";
+  const experienceState =
+    input.experienceState ??
+    experienceStateForRuntimeBoundaryStatus(
+      runtimeBoundaryStatus,
+      permissionRevoked,
+    );
 
   return {
-    experienceState:
-      input.experienceState ??
-      experienceStateForRuntimeBoundaryStatus(runtimeBoundaryStatus),
+    experienceState,
     runtimeBoundaryStatus,
-    permissionRevoked: input.permissionRevoked ?? false,
+    permissionRevoked,
+    currentPreviewSurface:
+      input.currentPreviewSurface ?? previewSurfaceForExperienceState(experienceState),
   };
 }
 
@@ -163,6 +182,7 @@ function runtimeBoundaryStatusForExperienceState(
     active: "synthetic",
     review_required: "preview",
     real_unavailable: "real_unavailable",
+    revoked: "synthetic",
     blocked: "blocked",
   };
 
@@ -171,7 +191,12 @@ function runtimeBoundaryStatusForExperienceState(
 
 function experienceStateForRuntimeBoundaryStatus(
   runtimeBoundaryStatus: DesktopRuntimeBoundaryStatus,
+  permissionRevoked: boolean,
 ): DesktopExperienceState {
+  if (permissionRevoked) {
+    return "revoked";
+  }
+
   const experienceStateByStatus: Readonly<
     Record<DesktopRuntimeBoundaryStatus, DesktopExperienceState>
   > = {
@@ -183,4 +208,18 @@ function experienceStateForRuntimeBoundaryStatus(
   };
 
   return experienceStateByStatus[runtimeBoundaryStatus];
+}
+
+function previewSurfaceForExperienceState(
+  experienceState: DesktopExperienceState,
+): DesktopPreviewSurface {
+  if (experienceState === "active") {
+    return "interactive";
+  }
+
+  if (experienceState === "review_required") {
+    return "agent_kernel";
+  }
+
+  return "synthetic";
 }

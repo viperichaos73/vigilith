@@ -405,15 +405,15 @@
       </div>
       <div class="boundary-card">
         <strong>no model</strong>
-        <span>Model invocation allowed: false</span>
+        <span>Model invocation count: 0</span>
       </div>
       <div class="boundary-card">
         <strong>no adapter</strong>
-        <span>Adapter invocation allowed: false</span>
+        <span>Adapter invocation count: 0</span>
       </div>
       <div class="boundary-card">
         <strong>no execution</strong>
-        <span>Action execution allowed: false</span>
+        <span>Executor invocation count: 0</span>
       </div>
       <div class="boundary-card">
         <strong>approval does not execute</strong>
@@ -429,15 +429,15 @@
       <div class="badge-row"><span class="badge safe">no sensing</span><span class="badge safe">no adapter</span><span class="badge safe">no model</span><span class="badge safe">no execution</span></div>
     </div>
     <div class="panel-body"><p class="summary">The checked-in HTML is an inert local fixture. UI approval remains an intent-only review state and cannot become execution.</p>
-    <dl class="kv"><dt>Generated at</dt><dd>2026-06-07T09:00:04.000Z</dd><dt>Data source</dt><dd>synthetic fixtures only</dd><dt>Dry-run only</dt><dd>true</dd><dt>Real runner connected</dt><dd>false</dd><dt>Remote transmission allowed</dt><dd>false</dd><dt>Sensitive persistence allowed</dt><dd>false</dd><dt>Approval does not execute</dt><dd>true</dd></dl></div>
+    <dl class="kv"><dt>Generated at</dt><dd>2026-06-07T09:00:04.000Z</dd><dt>Data source</dt><dd>synthetic fixtures only</dd><dt>Dry-run only</dt><dd>true</dd><dt>Real runner connected</dt><dd>false</dd><dt>Remote transmission allowed</dt><dd>false</dd><dt>Sensitive persistence allowed</dt><dd>false</dd><dt>Approval does not execute</dt><dd>true</dd><dt>Route calls</dt><dd>1</dd><dt>Model invocation count</dt><dd>0</dd><dt>Adapter invocation count</dt><dd>0</dd><dt>Runtime invocation count</dt><dd>0</dd><dt>Executor invocation count</dt><dd>0</dd></dl></div>
   </section>
         <section class="panel" aria-label="Planner draft">
     <div class="panel-header">
       <h2>Planner draft</h2>
       <div class="badge-row"><span class="badge safe">plan only</span><span class="badge safe">risk: low</span></div>
     </div>
-    <div class="panel-body"><p class="summary">The Vigilith-native planner records a draft only. It does not invoke a model, adapter, runner, or executor.</p>
-    <dl class="kv"><dt>Plan id</dt><dd>plan-agent-kernel</dd><dt>Created at</dt><dd>2026-06-07T09:00:00.000Z</dd><dt>Intent</dt><dd>propose-action: Draft a local note from minimized synthetic context.</dd><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Step count</dt><dd>1</dd><dt>Policy evaluation required</dt><dd>true</dd><dt>Model invocation allowed</dt><dd>false</dd><dt>Adapter invocation allowed</dt><dd>false</dd><dt>Action execution allowed</dt><dd>false</dd></dl>
+    <div class="panel-body"><p class="summary">The Vigilith-native planner records a draft only. It does not invoke a model, adapter, or executor.</p>
+    <dl class="kv"><dt>Plan id</dt><dd>plan-agent-kernel</dd><dt>Created at</dt><dd>2026-06-07T09:00:00.000Z</dd><dt>Intent</dt><dd>propose-action: Draft a local note from minimized context.</dd><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Step count</dt><dd>1</dd><dt>Policy evaluation required</dt><dd>true</dd><dt>Model invocation allowed</dt><dd>false</dd><dt>Adapter invocation allowed</dt><dd>false</dd><dt>Action execution allowed</dt><dd>false</dd></dl>
     <h3>Required capabilities</h3>
     <div class="card-list"><section class="mini-card" aria-label="local-draft.create">
     <div class="badge-row">
@@ -448,22 +448,22 @@
     <dl class="kv"><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Data boundary</dt><dd>local ephemeral</dd><dt>Retention</dt><dd>session</dd><dt>Policy evaluation required</dt><dd>true</dd></dl>
   </section></div>
     <h3>Steps</h3>
-    <div class="card-list"><section class="mini-card" aria-label="Prepare local draft">
+    <div class="card-list"><section class="mini-card" aria-label="Prepare a local draft for user review.">
     <div class="badge-row">
       <span class="badge">step 0</span>
       <span class="badge safe">risk: low</span>
       <span class="badge review">policy gated</span>
     </div>
-    <h3>Prepare local draft</h3>
+    <h3>Prepare a local draft for user review.</h3>
     <dl class="kv"><dt>Step id</dt><dd>step-local-draft</dd><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Sensitivity</dt><dd>personal</dd><dt>Data boundary</dt><dd>local ephemeral</dd><dt>Retention</dt><dd>session</dd><dt>Impacts</dt><dd>none</dd><dt>Dangerous reasons</dt><dd>none</dd><dt>Required capabilities</dt><dd>local-draft.create</dd><dt>Policy evaluation required</dt><dd>true</dd></dl>
   </section></div>
     <h3>Policy requirements</h3>
-    <div class="card-list"><section class="mini-card" aria-label="policy-requirement-local-draft">
+    <div class="card-list"><section class="mini-card" aria-label="step-local-draft:policy">
     <div class="badge-row">
       <span class="badge safe">allowed</span>
       <span class="badge review">policy evaluation required</span>
     </div>
-    <dl class="kv"><dt>Requirement id</dt><dd>policy-requirement-local-draft</dd><dt>Step id</dt><dd>step-local-draft</dd><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Risk</dt><dd>low</dd><dt>Sensitivity</dt><dd>personal</dd><dt>Data boundary</dt><dd>local ephemeral</dd><dt>Retention</dt><dd>session</dd><dt>Required outcome</dt><dd>allowed</dd></dl>
+    <dl class="kv"><dt>Requirement id</dt><dd>step-local-draft:policy</dd><dt>Step id</dt><dd>step-local-draft</dd><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Risk</dt><dd>low</dd><dt>Sensitivity</dt><dd>personal</dd><dt>Data boundary</dt><dd>local ephemeral</dd><dt>Retention</dt><dd>session</dd><dt>Required outcome</dt><dd>allowed</dd></dl>
   </section></div></div>
   </section>
         <section class="panel" aria-label="Capability lookup">
@@ -485,7 +485,7 @@
     <td>local-draft.create<br><span class="summary">create_local_draft</span></td>
     <td><span class="badge safe">found</span><br>manifest_found</td>
     <td>policyRequired: true, bypassAllowed: false, requiresConfirmation: false</td>
-    <td>personal / local ephemeral / session<br><span class="summary">provider-neutral, policy-engine-required, dry-run-only, no-bypass, no-execution</span></td>
+    <td>personal / local ephemeral / session<br><span class="summary">provider-neutral, policy-engine-required, no-bypass, dry-run-only, no-execution</span></td>
   </tr></tbody>
     </table></div>
   </section>
@@ -496,7 +496,7 @@
       <h2>Task graph nodes</h2>
       <div class="badge-row"><span class="badge dry-run">dry run</span><span class="badge safe">executed: false</span></div>
     </div>
-    <div class="panel-body"><dl class="kv"><dt>Graph id</dt><dd>task-graph-agent-kernel</dd><dt>Created at</dt><dd>2026-06-07T09:00:02.000Z</dd><dt>Planner decision</dt><dd>plan-agent-kernel:decision</dd><dt>Execution mode</dt><dd>dry run</dd><dt>Policy evaluation required</dt><dd>true</dd><dt>Executed</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd><dt>Edge count</dt><dd>0</dd></dl>
+    <div class="panel-body"><dl class="kv"><dt>Graph id</dt><dd>task-graph-agent-kernel</dd><dt>Created at</dt><dd>2026-06-07T09:00:02.000Z</dd><dt>Planner decision</dt><dd>plan-agent-kernel:decision:2026-06-07T09:00:01.000Z</dd><dt>Execution mode</dt><dd>dry run</dd><dt>Policy evaluation required</dt><dd>true</dd><dt>Executed</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd><dt>Edge count</dt><dd>0</dd></dl>
     <div class="card-list"><section class="mini-card" aria-label="Prepare local draft">
     <div class="badge-row">
       <span class="badge dry-run">dry run</span>
@@ -504,7 +504,7 @@
       <span class="badge safe">executed: false</span>
     </div>
     <h3>Prepare local draft</h3>
-    <dl class="kv"><dt>Node id</dt><dd>task-node-local-draft</dd><dt>Action</dt><dd>create_local_draft (action-local-draft)</dd><dt>Action type</dt><dd>local.draft.preview</dd><dt>Capability</dt><dd>local-draft.create</dd><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Risk</dt><dd>low</dd><dt>Sensitivity</dt><dd>personal</dd><dt>Data boundary</dt><dd>local ephemeral</dd><dt>Retention</dt><dd>session</dd><dt>Permission grants</dt><dd>grant-local-draft</dd><dt>Policy requirement</dt><dd>policy-requirement-local-draft</dd><dt>Policy decision</dt><dd>action-local-draft:policy</dd><dt>Result reason</dt><dd>Synthetic task graph dry run recorded zero performed effects.</dd><dt>Recorded at</dt><dd>2026-06-07T09:00:03.000Z</dd><dt>Executed</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd><dt>Constraints</dt><dd>policy-engine-required, dry-run-only, no-execution</dd></dl>
+    <dl class="kv"><dt>Node id</dt><dd>task-node-local-draft</dd><dt>Action</dt><dd>create_local_draft (action-local-draft)</dd><dt>Action type</dt><dd>local.draft.preview</dd><dt>Capability</dt><dd>local-draft.create</dd><dt>Purpose</dt><dd>Prepare a local draft for user review.</dd><dt>Scope</dt><dd>local_draft:create</dd><dt>Risk</dt><dd>low</dd><dt>Sensitivity</dt><dd>personal</dd><dt>Data boundary</dt><dd>local ephemeral</dd><dt>Retention</dt><dd>session</dd><dt>Permission grants</dt><dd>grant-local-draft</dd><dt>Policy requirement</dt><dd>step-local-draft:policy</dd><dt>Policy decision</dt><dd>action-local-draft:policy</dd><dt>Result reason</dt><dd>Synthetic task graph dry run recorded zero performed effects.</dd><dt>Recorded at</dt><dd>2026-06-07T09:00:03.000Z</dd><dt>Executed</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd><dt>Constraints</dt><dd>policy-engine-required, dry-run-only, no-execution</dd></dl>
   </section></div></div>
   </section>
         <section class="panel" aria-label="Policy/dry-run result">
@@ -512,14 +512,14 @@
       <h2>Policy/dry-run result</h2>
       <div class="badge-row"><span class="badge safe">allowed without confirmation</span><span class="badge dry-run">dry-run only</span></div>
     </div>
-    <div class="panel-body"><dl class="kv"><dt>Result id</dt><dd>policy-dry-run-local-draft</dd><dt>Action id</dt><dd>action-local-draft</dd><dt>Task node</dt><dd>task-node-local-draft</dd><dt>Policy decision</dt><dd>action-local-draft:policy</dd><dt>Evaluated at</dt><dd>2026-06-07T09:00:01.000Z</dd><dt>Policy outcome</dt><dd>allowed</dd><dt>Matched rule</dt><dd>synthetic-agent-kernel-dry-run</dd><dt>Reason</dt><dd>synthetic_policy_allows_dry_run_only</dd><dt>Requires confirmation</dt><dd>false</dd><dt>Dry-run status</dt><dd>dry run</dd><dt>Dry-run summary</dt><dd>Synthetic task graph dry run recorded zero performed effects.</dd><dt>Policy evaluation required</dt><dd>true</dd><dt>Approval does not execute</dt><dd>true</dd><dt>Would execute</dt><dd>false</dd><dt>Action executed</dt><dd>false</dd><dt>Adapter called</dt><dd>false</dd><dt>Executor called</dt><dd>false</dd><dt>Confirmation receipt created</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd><dt>Constraints</dt><dd>policy-engine-required, dry-run-only, approval-does-not-execute, no-execution</dd></dl></div>
+    <div class="panel-body"><dl class="kv"><dt>Result id</dt><dd>policy-dry-run-action-local-draft</dd><dt>Action id</dt><dd>action-local-draft</dd><dt>Task node</dt><dd>task-node-local-draft</dd><dt>Policy decision</dt><dd>action-local-draft:policy</dd><dt>Evaluated at</dt><dd>2026-06-07T09:00:01.000Z</dd><dt>Policy outcome</dt><dd>allowed</dd><dt>Matched rule</dt><dd>synthetic-agent-kernel-dry-run</dd><dt>Reason</dt><dd>synthetic_policy_allows_dry_run_only</dd><dt>Requires confirmation</dt><dd>false</dd><dt>Dry-run status</dt><dd>dry run</dd><dt>Dry-run summary</dt><dd>Synthetic task graph dry run recorded zero performed effects.</dd><dt>Policy evaluation required</dt><dd>true</dd><dt>Approval does not execute</dt><dd>true</dd><dt>Would execute</dt><dd>false</dd><dt>Action executed</dt><dd>false</dd><dt>Adapter called</dt><dd>false</dd><dt>Executor called</dt><dd>false</dd><dt>Confirmation receipt created</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd><dt>Constraints</dt><dd>policy-engine-required, dry-run-only, no-execution, approval-does-not-execute</dd></dl></div>
   </section>
         <section class="panel" aria-label="Runtime audit trace summary">
     <div class="panel-header">
       <h2>Runtime audit trace summary</h2>
       <div class="badge-row"><span class="badge safe">in memory only</span><span class="badge safe">redacted</span><span class="badge dry-run">dry-run summary</span></div>
     </div>
-    <div class="panel-body"><dl class="kv"><dt>Trace id</dt><dd>trace-agent-kernel</dd><dt>Created at</dt><dd>2026-06-07T09:00:00.000Z</dd><dt>Purpose</dt><dd>Trace a synthetic Vigilith-native planner to capability to task graph dry-run chain.</dd><dt>Event count</dt><dd>3</dd><dt>Latest at</dt><dd>2026-06-07T09:00:03.000Z</dd><dt>Policy outcomes</dt><dd>allowed</dd><dt>Permission grants</dt><dd>grant-local-draft</dd><dt>Revoked grants</dt><dd>none</dd><dt>Dry-run statuses</dt><dd>not applicable, dry run</dd><dt>Action dry-run count</dt><dd>1</dd><dt>Storage</dt><dd>in memory only</dd><dt>Sensitive details redacted</dt><dd>true</dd><dt>Raw sensitive content included</dt><dd>false</dd><dt>Actions executed</dt><dd>false</dd><dt>External transmission</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd></dl>
+    <div class="panel-body"><dl class="kv"><dt>Trace id</dt><dd>trace-agent-kernel</dd><dt>Created at</dt><dd>2026-06-07T09:00:00.000Z</dd><dt>Purpose</dt><dd>Trace a synthetic Vigilith-native planner to capability to task graph dry run chain.</dd><dt>Event count</dt><dd>3</dd><dt>Latest at</dt><dd>2026-06-07T09:00:03.000Z</dd><dt>Policy outcomes</dt><dd>allowed</dd><dt>Permission grants</dt><dd>grant-local-draft</dd><dt>Revoked grants</dt><dd>none</dd><dt>Dry-run statuses</dt><dd>not applicable, not applicable, dry run</dd><dt>Action dry-run count</dt><dd>1</dd><dt>Storage</dt><dd>in memory only</dd><dt>Sensitive details redacted</dt><dd>true</dd><dt>Raw sensitive content included</dt><dd>false</dd><dt>Actions executed</dt><dd>false</dd><dt>External transmission</dt><dd>false</dd><dt>Performed effects</dt><dd>0</dd></dl>
     <ol class="timeline"><li>
     <time datetime="2026-06-07T09:00:00.000Z">2026-06-07T09:00:00.000Z</time>
     <div>
@@ -528,9 +528,9 @@
         <span class="badge safe">info</span>
         <span class="badge safe">risk: low</span>
       </div>
-      <h3>Planner draft recorded</h3>
+      <h3>planner: planner decision</h3>
       <p>Planner drafted a local-only plan with shared policy metadata and no model invocation.</p>
-      <p>Related: plan-agent-kernel, plan-agent-kernel:decision. Sensitive details redacted: true.</p>
+      <p>Related: plan-agent-kernel, plan-agent-kernel:decision:2026-06-07T09:00:01.000Z. Sensitive details redacted: true.</p>
     </div>
   </li><li>
     <time datetime="2026-06-07T09:00:02.000Z">2026-06-07T09:00:02.000Z</time>
@@ -540,8 +540,8 @@
         <span class="badge safe">info</span>
         <span class="badge safe">risk: low</span>
       </div>
-      <h3>Task graph candidate assembled</h3>
-      <p>Task graph candidate was assembled from planner metadata and capability manifest lookup only.</p>
+      <h3>task: task candidate</h3>
+      <p>Task graph candidate was assembled from planner policy metadata and capability manifest lookup only.</p>
       <p>Related: task-graph-agent-kernel, task-node-local-draft, local-draft.create. Sensitive details redacted: true.</p>
     </div>
   </li><li>
@@ -552,7 +552,7 @@
         <span class="badge dry-run">dry run</span>
         <span class="badge safe">risk: low</span>
       </div>
-      <h3>Action dry run recorded</h3>
+      <h3>action: action dry run</h3>
       <p>Task graph dry run routed a local draft proposal without adapter or executor execution.</p>
       <p>Related: action-local-draft, local-draft.create, task-node-local-draft. Sensitive details redacted: true.</p>
     </div>

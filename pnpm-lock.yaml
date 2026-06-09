@@ -60,7 +60,14 @@ importers:
         specifier: workspace:*
         version: link:../../packages/actions
 
-  apps/desktop: {}
+  apps/desktop:
+    dependencies:
+      '@vigilith/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@vigilith/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
 
   packages/action-router:
     dependencies:

@@ -1,4 +1,3 @@
-import { policyOutcomeToAuditOutcome, policyOutcomeToUiState } from "@vigilith/ui";
 import type { RouteActionResult } from "@vigilith/action-router";
 import type { ContextSnapshot } from "@vigilith/context-engine";
 import type {
@@ -11,6 +10,9 @@ import type {
   CoreSensitivityLevel,
   DryRunActionModel,
   InterventionSuggestionModel,
+  PolicyAuditOutcome,
+  PolicyOutcome,
+  PolicyOutcomeUiState,
   UiStateModel,
 } from "@vigilith/ui";
 
@@ -514,4 +516,28 @@ function actionStatusToUiStatus(
   }
 
   return status;
+}
+
+function policyOutcomeToUiState(
+  outcome: PolicyOutcome,
+): PolicyOutcomeUiState {
+  const mapping: Readonly<Record<PolicyOutcome, PolicyOutcomeUiState>> = {
+    allowed: "allowed_without_confirmation",
+    requires_confirmation: "requires_confirmation",
+    blocked: "blocked_by_policy",
+  };
+
+  return mapping[outcome];
+}
+
+function policyOutcomeToAuditOutcome(
+  outcome: PolicyOutcome,
+): PolicyAuditOutcome {
+  const mapping: Readonly<Record<PolicyOutcome, PolicyAuditOutcome>> = {
+    allowed: "allowed",
+    requires_confirmation: "asked",
+    blocked: "denied",
+  };
+
+  return mapping[outcome];
 }

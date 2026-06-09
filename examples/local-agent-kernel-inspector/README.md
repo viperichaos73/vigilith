@@ -4,9 +4,12 @@ Static local page for inspecting the agent-kernel presentation model without
 wiring any runner, model, adapter, sensor, or executor.
 
 Open `index.html` directly in a browser. The page is generated from
-`@vigilith/ui`'s `mockAgentKernelInspectorModel` and
+`@vigilith/integration-contract`'s
+`createSyntheticAgentKernelInspectorModel` helper and `@vigilith/ui`'s
 `renderAgentKernelInspectorHtml`. The checked-in HTML is a generated synthetic
-fixture snapshot for local review, not a live agent kernel runtime.
+fixture snapshot for local review, not a live agent kernel runtime. The UI
+package still exports `mockAgentKernelInspectorModel`; contract tests keep it
+aligned with the runner-derived inspector model to avoid long-term drift.
 
 This example is development-only:
 
@@ -39,4 +42,4 @@ pnpm examples:write-fixtures
 
 The fixture generation path is local-only. It renders synthetic UI state and
 must not access the network, call adapters, persist sensitive content, invoke a
-model, connect a runner, or execute actions.
+model, connect a live runner, or execute actions.
