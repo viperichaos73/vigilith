@@ -16,6 +16,7 @@ export {
   createRuntimeReadinessDashboardViewModel,
   renderRuntimeReadinessDashboardHtml,
   runtimeReadinessDashboardCapabilities,
+  runtimeReadinessDashboardMilestoneStages,
 } from "./runtime-readiness-dashboard.ts";
 export { renderSyntheticDevUiHtml } from "./static-html.ts";
 export {
@@ -63,11 +64,19 @@ export type {
   RuntimeReadinessDashboardFailClosedStateViewModel,
   RuntimeReadinessDashboardGateStopStateViewModel,
   RuntimeReadinessDashboardGateViewModel,
+  RuntimeReadinessDashboardMilestoneConditionCategory,
+  RuntimeReadinessDashboardMilestoneConditionViewModel,
+  RuntimeReadinessDashboardMilestoneStage,
+  RuntimeReadinessDashboardMilestoneStageViewModel,
+  RuntimeReadinessDashboardMilestoneSummaryViewModel,
   RuntimeReadinessDashboardRequirementCategory,
   RuntimeReadinessDashboardRequirementStage,
   RuntimeReadinessDashboardRequirementViewModel,
   RuntimeReadinessDashboardSourceBoundary,
   RuntimeReadinessDashboardSourceGate,
+  RuntimeReadinessDashboardSourceMilestoneCondition,
+  RuntimeReadinessDashboardSourceMilestoneStatus,
+  RuntimeReadinessDashboardSourceMilestoneSummary,
   RuntimeReadinessDashboardSourceMissingRequirement,
   RuntimeReadinessDashboardSourceModel,
   RuntimeReadinessDashboardSourceRequirement,

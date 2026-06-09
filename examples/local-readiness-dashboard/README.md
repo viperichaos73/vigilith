@@ -17,13 +17,16 @@ This example is development-only:
 - no adapter I/O
 - no persistent memory
 - no action execution
+- milestone roadmap contract only
 - pause, revoke, and blocked states fail closed
 
 The dashboard shows all five runtime gate categories, their readiness status,
 future-work eligibility, missing requirements, visible controls, policy
-requirements, audit requirements, and retention requirements. It does not
-request permissions, persist sensitive content, transmit data, call providers,
-call adapters, invoke models, or execute actions.
+requirements, audit requirements, retention requirements, current milestone
+stage, next milestone, and next missing critical milestone conditions. It is a
+route map for what must be built later; it does not request permissions,
+persist sensitive content, transmit data, call providers, call adapters, invoke
+models, or execute actions.
 
 Validate it with:
 

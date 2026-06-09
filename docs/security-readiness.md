@@ -15,12 +15,42 @@ policy-controlled, audited, and tested for failure paths.
 `action_execution`. The default gate state is
 `readinessStatus: "unavailable"` with `canAcceptFutureWork: false`. Each gate
 reports missing requirements, visible controls required, policy requirements,
-audit requirements, and retention requirements. Pause and revoke transitions
-must keep `canAcceptFutureWork: false`.
+audit requirements, retention requirements, and a milestone map from
+`unavailable` to `contract_ready`, `ui_ready`, `policy_ready`, `audit_ready`,
+and `integration_ready`. The milestone map is a provider-neutral roadmap
+contract for what must be true before a future owner can even consider
+integration; it does not make a capability ready. Missing milestone conditions
+add `milestone_incomplete`, and pause, revoke, and blocked transitions must
+keep `canAcceptFutureWork: false`.
 
 The readiness gates are contracts only. They must not connect Tauri,
 Electron, operating-system APIs, sensor APIs, model providers, adapter I/O,
 persistent stores, or action executors.
+
+## Readiness Milestone Contract
+
+Every real-capability category uses the same stage vocabulary:
+
+- `unavailable`: current state; synthetic, mock-only, interface-only, or
+  dry-run-only work may continue, but no real runtime work is accepted.
+- `contract_ready`: provider-neutral contracts and boundary documentation are
+  complete without connecting concrete APIs.
+- `ui_ready`: visible status, denial, review, pause, revoke, and next-step
+  surfaces are specified and tested with inert fixtures.
+- `policy_ready`: current grants, pause/revoke state, expiry, sensitivity,
+  data boundary, retention, and confirmation requirements are evaluated
+  immediately before any future collection, transmission, persistence,
+  invocation, or execution.
+- `audit_ready`: minimized audit records, retention cleanup, redaction, and
+  failure-path tests are complete.
+- `integration_ready`: all earlier critical conditions are satisfied, provider
+  or runtime code still lives outside core, documentation is updated, and a
+  future owner can review whether to add a real integration.
+
+The current repository only defines these maps and exposes their summaries in
+the local readiness dashboard. It does not implement real sensing, model
+invocation, adapter I/O, persistent storage, network, filesystem, shell, or
+action execution.
 
 ## Common Entry Conditions
 
@@ -38,10 +68,11 @@ These conditions apply to every capability category below.
 - Every capability request that can collect, transmit, persist, or act on data
   passes through the policy engine or a documented fail-closed policy gate
   immediately before use.
-- Protected operations produce a fresh confirmation receipt before proceeding.
+- Protected operations produce a fresh confirmation receipt before a new policy
+  reevaluation can consider prior user confirmation.
   Receipts identify the user-approved operation, scope, policy decision,
-  timestamp, expiry, and the data or action summary. A receipt never authorizes
-  broader or later work.
+  timestamp, expiry, and the data or action summary. A receipt never directly
+  authorizes execution or broader or later work.
 - Audit records are written for grant, denial, pause, resume, revocation,
   policy decision, confirmation request, confirmation receipt, execution
   attempt, failure, and retention cleanup events.
@@ -139,7 +170,8 @@ Entry conditions:
   through policy gates.
 - External communication, privacy-sensitive transmission, credential use,
   financial operations, destructive operations, and provider-side state changes
-  require a confirmation receipt unless a narrower policy blocks them.
+  require current policy reevaluation with an exact confirmation receipt unless
+  a narrower policy blocks them.
 - Audit records include adapter id, destination, operation type, grant id,
   policy outcome, confirmation receipt id when applicable, response category,
   failure category, and retention cleanup state without storing raw secrets or
@@ -183,8 +215,8 @@ Entry conditions:
   a different boundary.
 - External, retained, highly sensitive, credential-adjacent,
   privacy-sensitive, cross-boundary, full-prompt retention, or provider-side
-  state-changing model use requires a fresh confirmation receipt unless a
-  narrower policy blocks it.
+  state-changing model use requires current policy reevaluation with a fresh
+  confirmation receipt as evidence unless a narrower policy blocks it.
 - Visible status shows model destination, active grants, data categories,
   prompt/output retention, pending confirmations, pause state, revoke controls,
   and whether the provider is unavailable, mock-only, awaiting policy, awaiting
@@ -273,7 +305,8 @@ Entry conditions:
   failed retention cleanup, pending or failed revocation cleanup, raw sensitive
   content, and any policy outcome other than `allowed`.
 - Sensitive, highly sensitive, cross-boundary, or unusually long-lived memory
-  writes require a confirmation receipt unless blocked by policy.
+  writes require current policy reevaluation with a confirmation receipt as
+  evidence unless blocked by policy.
 - Memory records store minimized summaries, source references, retention
   metadata, and deletion state rather than raw screen, message, audio, video,
   credential, token, full-prompt, or external payload data.

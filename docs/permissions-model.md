@@ -94,6 +94,14 @@ rule may allow only requests at or below its retention boundary, and a
 confirmation receipt is valid only for the exact retention value that was
 confirmed.
 
+Confirmation receipts are reevaluation evidence, not authorization tokens.
+They must exact-match the action id, kind, scope, purpose, risk, sensitivity,
+data boundary, retention, and impacts being reevaluated. Stale, expired,
+revoked, mismatched, or malformed receipts fail closed. A valid receipt can be
+reported on the next policy decision for auditability, but it must not execute
+an action, call an adapter, bypass confirmation, or convert a protected action
+to `allowed`.
+
 ## Default Risk Guidance
 
 Low-risk actions are local, reversible, narrow, and do not communicate

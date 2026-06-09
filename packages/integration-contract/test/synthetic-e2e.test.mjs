@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  attachReceiptToEvaluationContext,
+} from "@vigilith/action-router";
+import {
   renderInteractiveDevUiShellHtml,
   renderSyntheticDevUiHtml,
 } from "@vigilith/ui";
@@ -297,38 +300,52 @@ test("confirmation receipt only authorizes dry-run policy reevaluation", async (
     performedEffects: [],
   });
 
-  const reevaluated = await router.route(seed.actionProposal, {
-    ...seed.actionEvaluation,
-    confirmationReceipts: [issued.receipt],
-  });
+  const reevaluated = await router.route(
+    seed.actionProposal,
+    attachReceiptToEvaluationContext(seed.actionEvaluation, issued.receipt),
+  );
   const reevaluatedUi = createUiStateForSyntheticActionResult(
     seed,
     reevaluated,
   );
 
-  assert.equal(reevaluated.gateDecision.outcome, "allowed");
-  assert.equal(reevaluated.policyDecision.outcome, "allowed");
+  assert.equal(reevaluated.gateDecision.outcome, "requires_confirmation");
+  assert.equal(reevaluated.policyDecision.outcome, "requires_confirmation");
   assert.equal(
     reevaluated.policyDecision.reason,
-    "active_grant_and_confirmation_allow_action",
+    "confirmation_receipt_requires_policy_reevaluation_only",
   );
   assert.equal(reevaluated.policyDecision.confirmationReceiptId, issued.receipt.id);
-  assert.equal(reevaluated.status, "dry_run");
+  assert.ok(reevaluated.policyDecision.confirmationRequest);
+  assert.equal(reevaluated.status, "requires_confirmation");
   assert.equal(reevaluated.executionPlan.executionMode, "dry_run");
   assert.equal(reevaluated.executionPlan.executed, false);
   assert.equal(reevaluated.executed, false);
   assert.equal("confirmationReceipts" in reevaluated.executionPlan, false);
-  assert.equal(reevaluatedUi.dryRunAction.status, "dry_run");
+  assert.equal(reevaluatedUi.dryRunAction.status, "review_required");
   assert.equal(reevaluatedUi.dryRunAction.wouldExecute, false);
   assert.deepEqual(reevaluatedUi.dryRunAction.performedEffects, []);
-  assert.equal(reevaluatedUi.confirmationReviews[0].policyOutcome, "allowed");
   assert.equal(
-    reevaluatedUi.confirmationReviews[0].confirmationRequired,
-    false,
+    reevaluatedUi.confirmationReviews[0].policyOutcome,
+    "requires_confirmation",
   );
   assert.equal(
-    reevaluatedUi.confirmationReviews[0].receiptPreview,
-    undefined,
+    reevaluatedUi.confirmationReviews[0].confirmationRequired,
+    true,
+  );
+  assert.ok(reevaluatedUi.confirmationReviews[0].receiptPreview);
+  assert.equal(
+    reevaluatedUi.confirmationReviews[0].receiptPreview.previewOnly,
+    true,
+  );
+  assert.equal(reevaluatedUi.confirmationReviews[0].approvalDoesNotExecute, true);
+  assert.equal(
+    reevaluatedUi.confirmationReviews[0].controls.approve.wouldExecuteAction,
+    false,
+  );
+  assert.deepEqual(
+    reevaluatedUi.confirmationReviews[0].receiptPreview.performedEffects,
+    [],
   );
 
   const staleConfirmationRequestedAt = "2026-06-04T11:59:59.999Z";

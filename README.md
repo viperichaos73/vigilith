@@ -7,8 +7,8 @@ permission-aware policy layer.
 
 This repository currently contains provider-neutral contracts, deterministic
 mocks, Vigilith-native planner drafts, capability manifests, dry-run task
-graphs, in-memory runtime audit traces, runtime readiness gates,
-provider-neutral model provider contracts with noop/mock implementations,
+graphs, in-memory runtime audit traces, runtime readiness gates, readiness
+milestone maps, provider-neutral model provider contracts with noop/mock implementations,
 reusable synthetic e2e state, generated local synthetic dev UI fixtures, and
 tests for the safety boundary.
 It is not a Hermes/OpenClaw integration, does not yet capture screens, record
@@ -63,9 +63,9 @@ Implemented today:
 - Provider-neutral TypeScript package contracts for perception, event
   detection, context assembly, intervention decisions, planner drafts,
   permissions, provider-neutral capability manifests, dry-run task graphs,
-  runtime audit traces, runtime readiness gates, model provider
-  requests/responses, action proposals, dry-run routing, UI state, and
-  synthetic integration state.
+  runtime audit traces, runtime readiness gates and milestone maps, model
+  provider requests/responses, action proposals, dry-run routing, UI state,
+  and synthetic integration state.
 - `@vigilith/model-provider` defines metadata-only model requests,
   responses, redaction/sensitivity/policy metadata, and deterministic
   noop/mock providers. It rejects raw prompts, full context, secrets, tokens,
@@ -88,8 +88,8 @@ Implemented today:
   minimization, perception filtering, capability manifest lookup, task-graph
   dry runs, runtime audit trace safety, action routing, adapter manifests, UI
   models, desktop placeholders, model provider contracts, memory persistence
-  boundary evaluation, runtime readiness gates, and the synthetic end-to-end
-  flow.
+  boundary evaluation, runtime readiness gates and milestone maps, and the
+  synthetic end-to-end flow.
 - Mock-only `services/` and `adapters/` packages that expose explicit
   contracts without connecting to real sensors, accounts, tools, or external
   services.
@@ -100,6 +100,10 @@ Implemented today:
   UI fixture, a local interactive dev UI shell, a static agent-kernel
   inspector fixture, a synthetic agent-kernel demo, and scenario
   matrix/browser TypeScript exports rendered from synthetic runner output.
+- A static local readiness dashboard that shows the five real-capability gate
+  categories plus their roadmap stages from `unavailable` to
+  `integration_ready`, including the next missing critical milestone
+  conditions.
 
 Not implemented yet:
 
@@ -116,6 +120,9 @@ Not implemented yet:
 - Real capability adapters or runtime integrations for Screenpipe,
   ActivityWatch, MCP, Home Assistant, Node-RED, OpenClaw, Hermes, Open
   Interpreter, or similar systems.
+- Any promotion of the readiness milestones into real sensing, model
+  invocation, adapter I/O, persistent memory, or action execution. The
+  milestone maps are provider-neutral route maps only.
 
 ## Getting Started
 
@@ -222,6 +229,12 @@ real model invocation, external I/O, persistent encrypted memory, desktop
 runtime, or execution path is added, the project must satisfy the entry
 conditions in
 [docs/security-readiness.md](docs/security-readiness.md).
+
+The local readiness dashboard exposes the same boundary as a product-facing
+roadmap summary: each capability remains unavailable by default, every
+milestone map starts at `unavailable`, and the page shows the next missing
+critical conditions before `contract_ready`, `ui_ready`, `policy_ready`,
+`audit_ready`, or `integration_ready` can be considered complete.
 
 ## Next Roadmap
 

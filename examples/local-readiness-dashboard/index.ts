@@ -19,6 +19,19 @@ export const localReadinessDashboardSummary = {
   gateCount: localReadinessDashboardModel.gateCount,
   unavailableGateCount:
     localReadinessDashboardModel.unavailableGateCount,
+  milestoneSummary: localReadinessDashboardModel.milestoneSummary,
+  milestoneStageCounts: localReadinessDashboardModel.milestoneStageCounts,
+  everyMilestoneMapStartsUnavailable:
+    localReadinessDashboardModel.milestoneSummaries.every(
+      (summary) =>
+        summary.currentStage === "unavailable" &&
+        summary.nextStage === "contract_ready" &&
+        summary.integrationReady === false,
+    ),
+  everyMilestoneMapHasMissingConditions:
+    localReadinessDashboardModel.milestoneSummaries.every(
+      (summary) => summary.nextMissingCriticalConditions.length > 0,
+    ),
   everyGateHasMissingRequirements:
     localReadinessDashboardModel.gates.every(
       (gate) => gate.missingRequirements.length > 0,

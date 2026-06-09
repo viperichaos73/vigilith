@@ -117,8 +117,12 @@ required capability gates: `real_sensing`, `model_invocation`, `adapter_io`,
 `persistent_memory`, and `action_execution`. Each gate shows
 `readinessStatus`, `canAcceptFutureWork`, missing requirements, visible
 controls, policy requirements, audit requirements, and retention requirements.
-The default model from `createRuntimeReadinessGates()` renders every gate as
-unavailable and unable to accept future work. The dashboard also models pause,
+It also renders each gate's milestone map from `unavailable` through
+`contract_ready`, `ui_ready`, `policy_ready`, `audit_ready`, and
+`integration_ready`, including the next missing critical milestone conditions
+so product surfaces can show what is still missing. The default model from
+`createRuntimeReadinessGates()` renders every gate as unavailable, milestone
+incomplete, and unable to accept future work. The dashboard also models pause,
 revoke, and blocked states as fail-closed summaries with
 `canAcceptFutureWork: false` for every gate.
 
@@ -215,6 +219,7 @@ synthetic UI state reports only a maximum sensitivity summary and keeps
 - `RuntimeReadinessDashboardViewModel` and related readiness dashboard view
   models
 - `runtimeReadinessDashboardCapabilities`
+- `runtimeReadinessDashboardMilestoneStages`
 - `createRuntimeReadinessDashboardViewModel`
 - `mockUiState`
 - `renderSyntheticDevUiHtml`

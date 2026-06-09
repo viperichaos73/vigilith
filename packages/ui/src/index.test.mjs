@@ -32,6 +32,7 @@ import {
 import {
   createRuntimeReadinessGates,
   runtimeReadinessCapabilities,
+  runtimeReadinessMilestoneCatalog,
 } from "../../core/src/index.ts";
 
 const stateMachineNow = "2026-06-04T00:00:00.000Z";
@@ -56,6 +57,8 @@ const requiredReadinessDashboardSafetyCopy = [
   "static renderer",
   "future work blocked",
   "no real capability connected",
+  "roadmap contract only",
+  "Readiness milestone map",
   "pause fail closed",
   "revoke fail closed",
   "blocked fail closed",
@@ -891,6 +894,9 @@ test("runtime readiness dashboard view model defaults every gate closed", () => 
   assert.equal(model.canAcceptFutureWork, false);
   assert.equal(model.gateCount, 5);
   assert.equal(model.unavailableGateCount, 5);
+  assert.equal(model.milestoneSummaries.length, 5);
+  assert.equal(model.milestoneStageCounts.unavailable, 5);
+  assert.match(model.milestoneSummary, /critical condition/i);
   assert.deepEqual(
     model.gates.map((gate) => gate.capability),
     [...runtimeReadinessCapabilities],
@@ -908,11 +914,27 @@ test("runtime readiness dashboard view model defaults every gate closed", () => 
       gate.blockReasons.includes("requirements_missing"),
       gate.capability,
     );
+    assert.ok(
+      gate.blockReasons.includes("milestone_incomplete"),
+      gate.capability,
+    );
     assert.ok(gate.missingRequirements.length > 0, gate.capability);
     assert.ok(gate.visibleControls.length > 0, gate.capability);
     assert.ok(gate.policyRequirements.length > 0, gate.capability);
     assert.ok(gate.auditRequirements.length > 0, gate.capability);
     assert.ok(gate.retentionRequirements.length > 0, gate.capability);
+    assert.equal(
+      gate.milestoneSummary.kind,
+      "runtime_readiness_dashboard_milestone_summary",
+      gate.capability,
+    );
+    assert.equal(gate.milestoneSummary.currentStage, "unavailable");
+    assert.equal(gate.milestoneSummary.nextStage, "contract_ready");
+    assert.equal(gate.milestoneSummary.integrationReady, false);
+    assert.ok(
+      gate.milestoneSummary.nextMissingCriticalConditions.length > 0,
+      gate.capability,
+    );
   }
 });
 
@@ -927,6 +949,7 @@ test("runtime readiness dashboard models pause revoke and blocked as fail closed
         persistent_memory: { missingRequirements: [] },
         action_execution: { missingRequirements: [] },
       },
+      milestoneInputs: allMilestoneInputs(),
     }),
   );
 
@@ -961,6 +984,7 @@ test("runtime readiness dashboard renderer is static and complete", () => {
 
   for (const section of [
     "Provider-neutral runtime boundary",
+    "Readiness milestone map",
     "Pause, revoke, and blocked fail closed",
     "Readiness gates",
   ]) {
@@ -979,6 +1003,10 @@ test("runtime readiness dashboard renderer is static and complete", () => {
     "policy requirements",
     "audit requirements",
     "retention requirements",
+    "milestone stages",
+    "next missing milestone conditions",
+    "contract_ready",
+    "integration_ready",
     "Future work remains unavailable",
   ]) {
     assert.match(html, new RegExp(requiredText, "i"));
@@ -1420,4 +1448,19 @@ function assertInteractiveShellApiBoundary(html) {
   for (const [apiName, pattern] of forbiddenInteractiveShellApis) {
     assert.doesNotMatch(html, pattern, apiName);
   }
+}
+
+function allMilestoneConditionIds(capability) {
+  return runtimeReadinessMilestoneCatalog[capability].flatMap((milestone) =>
+    milestone.conditions.map((condition) => condition.id),
+  );
+}
+
+function allMilestoneInputs() {
+  return Object.fromEntries(
+    runtimeReadinessCapabilities.map((capability) => [
+      capability,
+      { satisfiedConditionIds: allMilestoneConditionIds(capability) },
+    ]),
+  );
 }

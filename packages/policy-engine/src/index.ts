@@ -174,6 +174,62 @@ export type ConfirmationReceiptIssueResult =
       readonly performedEffects: readonly [];
     };
 
+export type ConfirmationReceiptPolicyReevaluationFailureReason =
+  | "invalid_policy_clock"
+  | "malformed_confirmation_receipt"
+  | "confirmation_receipt_stale"
+  | "confirmation_receipt_expired"
+  | "confirmation_receipt_revoked"
+  | "confirmation_receipt_mismatch";
+
+export type ConfirmationReceiptPolicyReevaluationResult =
+  | {
+      readonly ok: true;
+      readonly status: "valid";
+      readonly reason: "confirmation_receipt_valid_for_policy_reevaluation";
+      readonly evaluatedAt: string;
+      readonly receipt: ConfirmationReceipt;
+      readonly confirmationReceiptId: string;
+      readonly approvalDoesNotExecute: true;
+      readonly authorizesOnlyPolicyReevaluation: true;
+      readonly executionRequiresSeparatePolicyEvaluation: true;
+      readonly wouldExecuteAction: false;
+      readonly actionExecuted: false;
+      readonly adapterCalled: false;
+      readonly executorCalled: false;
+      readonly performedEffects: readonly [];
+    }
+  | {
+      readonly ok: false;
+      readonly status: "blocked";
+      readonly reason: ConfirmationReceiptPolicyReevaluationFailureReason;
+      readonly evaluatedAt: string;
+      readonly receipt: null;
+      readonly confirmationReceiptId: null;
+      readonly approvalDoesNotExecute: true;
+      readonly authorizesOnlyPolicyReevaluation: true;
+      readonly executionRequiresSeparatePolicyEvaluation: true;
+      readonly wouldExecuteAction: false;
+      readonly actionExecuted: false;
+      readonly adapterCalled: false;
+      readonly executorCalled: false;
+      readonly performedEffects: readonly [];
+    };
+
+type ValidConfirmationReceiptPolicyReevaluationResult = Extract<
+  ConfirmationReceiptPolicyReevaluationResult,
+  { readonly ok: true }
+>;
+
+export interface ConfirmationReceiptPolicyReevaluationInput {
+  readonly receipt: unknown;
+  readonly request: ActionRequest;
+  readonly risk: ActionRisk;
+  readonly impacts: readonly ActionImpact[];
+  readonly evaluatedAt: string;
+  readonly confirmationTtlMilliseconds?: number;
+}
+
 export interface ConfirmationReceiptIssueInput {
   readonly confirmationRequest: ConfirmationRequest;
   readonly uiIntent: unknown;
@@ -438,58 +494,222 @@ function isFreshApprovalIntent(
   );
 }
 
-function isValidConfirmationReceipt(
-  receipt: ConfirmationReceipt,
-  request: ActionRequest,
-  risk: ActionRisk,
-  impacts: readonly ActionImpact[],
-  evaluatedAt: number,
-  confirmationTtlMilliseconds: number,
-): boolean {
-  if (receipt === null || typeof receipt !== "object") {
-    return false;
+export function validateReceiptForPolicyReevaluation(
+  input: ConfirmationReceiptPolicyReevaluationInput,
+): ConfirmationReceiptPolicyReevaluationResult {
+  const evaluatedAt = input.evaluatedAt;
+  const evaluatedAtMilliseconds = parseTimestamp(evaluatedAt);
+  const confirmationTtlMilliseconds =
+    input.confirmationTtlMilliseconds ??
+    defaultConfirmationTtlMilliseconds;
+
+  if (
+    evaluatedAtMilliseconds === undefined ||
+    !Number.isFinite(confirmationTtlMilliseconds) ||
+    confirmationTtlMilliseconds <= 0
+  ) {
+    return receiptPolicyReevaluationFailure(
+      "invalid_policy_clock",
+      evaluatedAt,
+    );
+  }
+
+  const receipt = input.receipt;
+
+  if (!isRecord(receipt)) {
+    return receiptPolicyReevaluationFailure(
+      "malformed_confirmation_receipt",
+      evaluatedAt,
+    );
+  }
+
+  if (
+    !isNonEmptyString(receipt.id) ||
+    !isNonEmptyString(receipt.confirmationRequestId) ||
+    !isNonEmptyString(receipt.confirmationRequestedAt) ||
+    !isNonEmptyString(receipt.actionId) ||
+    !isNonEmptyString(receipt.actionKind) ||
+    !isNonEmptyString(receipt.scope) ||
+    !isNonEmptyString(receipt.purpose) ||
+    !isActionRisk(receipt.risk) ||
+    !isDataSensitivity(receipt.sensitivity) ||
+    !isDataBoundary(receipt.dataBoundary) ||
+    !isPermissionRetention(receipt.retention) ||
+    !hasOnlyKnownImpacts(receipt.impacts) ||
+    !isNonEmptyString(receipt.confirmedAt) ||
+    !isNonEmptyString(receipt.expiresAt) ||
+    receipt.revocable !== true ||
+    receipt.approvalDoesNotExecute !== true ||
+    receipt.authorizesOnlyPolicyReevaluation !== true ||
+    receipt.executionRequiresSeparatePolicyEvaluation !== true ||
+    receipt.wouldExecuteAction !== false ||
+    !Array.isArray(receipt.performedEffects) ||
+    receipt.performedEffects.length !== 0
+  ) {
+    return receiptPolicyReevaluationFailure(
+      "malformed_confirmation_receipt",
+      evaluatedAt,
+    );
+  }
+
+  if (receipt.revokedAt !== undefined) {
+    return receiptPolicyReevaluationFailure(
+      "confirmation_receipt_revoked",
+      evaluatedAt,
+    );
   }
 
   const confirmedAt = parseTimestamp(receipt.confirmedAt);
   const expiresAt = parseTimestamp(receipt.expiresAt);
-  const actionRequestedAt = parseTimestamp(request.requestedAt);
+  const actionRequestedAt = parseTimestamp(input.request.requestedAt);
   const confirmationRequestedAt = parseTimestamp(
     receipt.confirmationRequestedAt,
   );
 
-  return (
-    receipt.confirmationRequestId ===
-      confirmationRequestId(request.id, receipt.confirmationRequestedAt) &&
-    isNonEmptyString(receipt.id) &&
-    receipt.actionId === request.id &&
-    receipt.actionKind === request.kind &&
-    receipt.scope === request.scope &&
-    receipt.purpose === request.purpose &&
-    receipt.risk === risk &&
-    receipt.sensitivity === request.sensitivity &&
-    receipt.dataBoundary === request.dataBoundary &&
-    receipt.retention === request.retention &&
-    hasOnlyKnownImpacts(receipt.impacts) &&
-    hasSameImpacts(receipt.impacts, impacts) &&
-    receipt.revocable &&
-    receipt.revokedAt === undefined &&
-    receipt.approvalDoesNotExecute === true &&
-    receipt.authorizesOnlyPolicyReevaluation === true &&
-    receipt.executionRequiresSeparatePolicyEvaluation === true &&
-    receipt.wouldExecuteAction === false &&
-    Array.isArray(receipt.performedEffects) &&
-    receipt.performedEffects.length === 0 &&
-    confirmedAt !== undefined &&
-    actionRequestedAt !== undefined &&
-    confirmationRequestedAt !== undefined &&
-    confirmationRequestedAt >= actionRequestedAt &&
-    confirmationRequestedAt <= evaluatedAt &&
-    confirmedAt >= confirmationRequestedAt &&
-    confirmedAt <= evaluatedAt &&
-    expiresAt !== undefined &&
-    expiresAt <= confirmationRequestedAt + confirmationTtlMilliseconds &&
-    expiresAt > evaluatedAt
-  );
+  if (
+    confirmedAt === undefined ||
+    expiresAt === undefined ||
+    actionRequestedAt === undefined ||
+    confirmationRequestedAt === undefined
+  ) {
+    return receiptPolicyReevaluationFailure(
+      "malformed_confirmation_receipt",
+      evaluatedAt,
+    );
+  }
+
+  if (expiresAt <= evaluatedAtMilliseconds) {
+    return receiptPolicyReevaluationFailure(
+      "confirmation_receipt_expired",
+      evaluatedAt,
+    );
+  }
+
+  if (
+    confirmationRequestedAt < actionRequestedAt ||
+    confirmationRequestedAt > evaluatedAtMilliseconds ||
+    confirmedAt < confirmationRequestedAt ||
+    confirmedAt > evaluatedAtMilliseconds
+  ) {
+    return receiptPolicyReevaluationFailure(
+      "confirmation_receipt_stale",
+      evaluatedAt,
+    );
+  }
+
+  if (expiresAt > confirmationRequestedAt + confirmationTtlMilliseconds) {
+    return receiptPolicyReevaluationFailure(
+      "malformed_confirmation_receipt",
+      evaluatedAt,
+    );
+  }
+
+  if (
+    receipt.confirmationRequestId !==
+      confirmationRequestId(input.request.id, receipt.confirmationRequestedAt) ||
+    receipt.actionId !== input.request.id ||
+    receipt.actionKind !== input.request.kind ||
+    receipt.scope !== input.request.scope ||
+    receipt.purpose !== input.request.purpose ||
+    receipt.risk !== input.risk ||
+    receipt.sensitivity !== input.request.sensitivity ||
+    receipt.dataBoundary !== input.request.dataBoundary ||
+    receipt.retention !== input.request.retention ||
+    !hasSameImpacts(receipt.impacts, input.impacts)
+  ) {
+    return receiptPolicyReevaluationFailure(
+      "confirmation_receipt_mismatch",
+      evaluatedAt,
+    );
+  }
+
+  const validReceipt: ConfirmationReceipt = {
+    id: receipt.id,
+    confirmationRequestId: receipt.confirmationRequestId,
+    confirmationRequestedAt: receipt.confirmationRequestedAt,
+    actionId: receipt.actionId,
+    actionKind: receipt.actionKind,
+    scope: receipt.scope,
+    purpose: receipt.purpose,
+    risk: receipt.risk,
+    sensitivity: receipt.sensitivity,
+    dataBoundary: receipt.dataBoundary,
+    retention: receipt.retention,
+    impacts: [...receipt.impacts],
+    confirmedAt: receipt.confirmedAt,
+    expiresAt: receipt.expiresAt,
+    revocable: true,
+    approvalDoesNotExecute: true,
+    authorizesOnlyPolicyReevaluation: true,
+    executionRequiresSeparatePolicyEvaluation: true,
+    wouldExecuteAction: false,
+    performedEffects: [],
+  };
+
+  return {
+    ok: true,
+    status: "valid",
+    reason: "confirmation_receipt_valid_for_policy_reevaluation",
+    evaluatedAt,
+    receipt: validReceipt,
+    confirmationReceiptId: validReceipt.id,
+    approvalDoesNotExecute: true,
+    authorizesOnlyPolicyReevaluation: true,
+    executionRequiresSeparatePolicyEvaluation: true,
+    wouldExecuteAction: false,
+    actionExecuted: false,
+    adapterCalled: false,
+    executorCalled: false,
+    performedEffects: [],
+  };
+}
+
+function receiptPolicyReevaluationFailure(
+  reason: ConfirmationReceiptPolicyReevaluationFailureReason,
+  evaluatedAt: string,
+): ConfirmationReceiptPolicyReevaluationResult {
+  return {
+    ok: false,
+    status: "blocked",
+    reason,
+    evaluatedAt,
+    receipt: null,
+    confirmationReceiptId: null,
+    approvalDoesNotExecute: true,
+    authorizesOnlyPolicyReevaluation: true,
+    executionRequiresSeparatePolicyEvaluation: true,
+    wouldExecuteAction: false,
+    actionExecuted: false,
+    adapterCalled: false,
+    executorCalled: false,
+    performedEffects: [],
+  };
+}
+
+function findReceiptForPolicyReevaluation(
+  receipts: readonly ConfirmationReceipt[] | undefined,
+  request: ActionRequest,
+  risk: ActionRisk,
+  impacts: readonly ActionImpact[],
+  evaluatedAt: string,
+  confirmationTtlMilliseconds: number,
+): ValidConfirmationReceiptPolicyReevaluationResult | undefined {
+  for (const receipt of receipts ?? []) {
+    const result = validateReceiptForPolicyReevaluation({
+      receipt,
+      request,
+      risk,
+      impacts,
+      evaluatedAt,
+      confirmationTtlMilliseconds,
+    });
+
+    if (result.ok) {
+      return result;
+    }
+  }
+
+  return undefined;
 }
 
 export function isAllowedPolicyDecision(
@@ -847,15 +1067,13 @@ export class DefaultPolicyEngine implements PolicyEngine {
       requiresMandatoryConfirmation(rule.risk, impacts);
 
     if (needsConfirmation) {
-      const receipt = request.confirmationReceipts?.find((candidate) =>
-        isValidConfirmationReceipt(
-          candidate,
-          request,
-          rule.risk,
-          impacts,
-          evaluatedAtMilliseconds,
-          this.confirmationTtlMilliseconds,
-        ),
+      const receipt = findReceiptForPolicyReevaluation(
+        request.confirmationReceipts,
+        request,
+        rule.risk,
+        impacts,
+        evaluatedAt,
+        this.confirmationTtlMilliseconds,
       );
 
       if (receipt === undefined) {
@@ -869,17 +1087,21 @@ export class DefaultPolicyEngine implements PolicyEngine {
       }
 
       return {
-        ...this.decision(
-          "allowed",
-          "active_grant_and_confirmation_allow_action",
-          evaluatedAt,
+        ...this.confirmationDecision(
+          request,
           rule.risk,
-          [
-            "scope_purpose_data_boundary_and_retention_limited",
-            "evaluate_again_immediately_before_execution",
-          ],
+          impacts,
+          evaluatedAt,
+          evaluatedAtMilliseconds,
         ),
-        confirmationReceiptId: receipt.id,
+        reason: "confirmation_receipt_requires_policy_reevaluation_only",
+        constraints: [
+          "confirmation-receipt-valid-for-reevaluation-only",
+          "receipt-does-not-authorize-execution",
+          "fresh-policy-evaluation-still-required",
+          "fail-closed",
+        ],
+        confirmationReceiptId: receipt.confirmationReceiptId,
       };
     }
 

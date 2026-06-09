@@ -116,8 +116,8 @@ scenarios that help developers compare policy outcomes without enabling any new
 capability:
 
 - `allowed`: active grant and low-risk local draft preview.
-- `requires_confirmation`: privacy-sensitive local persistence without a fresh
-  exact confirmation receipt.
+- `requires_confirmation`: privacy-sensitive local persistence that remains
+  protected; a receipt can only feed policy reevaluation.
 - `blocked`: critical financial action blocked by policy.
 - `revoked`: local draft grant marked revoked before evaluation.
 - `expired`: local draft grant expired before evaluation.

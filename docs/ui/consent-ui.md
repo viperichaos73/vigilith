@@ -53,18 +53,19 @@ request's action id, kind, scope, purpose, risk, sensitivity, data boundary,
 retention, impacts, request timestamp, and expiration. It must also state
 `approvalDoesNotExecute: true` and `wouldExecuteAction: false`.
 
-The issuer returns only a receipt for later policy reevaluation. The receipt
-must be fresh, expiring, revocable, exact to the confirmed request, and marked
+The issuer returns only a receipt that may be attached to later policy
+reevaluation context. The receipt must be fresh, expiring, revocable, exact to
+the confirmed request, and marked
 `approvalDoesNotExecute: true`, `authorizesOnlyPolicyReevaluation: true`,
 `executionRequiresSeparatePolicyEvaluation: true`, and
 `wouldExecuteAction: false` with `performedEffects: []`. It must not execute
 the action, call an adapter or executor, or record performed effects. A valid
-receipt authorizes only the next policy-engine reevaluation, and that
-reevaluation can still produce only a dry-run preview until a separate
-execution path runs its own current policy evaluation. Stale, expired,
-revoked, or mismatched receipts fail closed during reevaluation. Deny, revoke,
-pause, unknown, expired, stale, malformed, mismatched, or executable-looking
-intents fail closed and produce no receipt.
+receipt is reevaluation evidence only: it must never directly authorize
+execution, and it must never convert a protected action into `allowed` unless
+the current policy independently allows that action without confirmation.
+Stale, expired, revoked, mismatched, or malformed receipts fail closed during
+reevaluation. Deny, revoke, pause, unknown, expired, stale, malformed,
+mismatched, or executable-looking intents fail closed and produce no receipt.
 
 Blocked confirmations must not offer an executable approval path. They may
 still show denial, revocation, and pause controls so the user can understand

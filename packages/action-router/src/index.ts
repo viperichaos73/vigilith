@@ -239,6 +239,21 @@ export function mapProposalToPolicyRequest(
   };
 }
 
+export function attachReceiptToEvaluationContext<
+  TEvaluation extends PolicyGateEvaluation,
+>(
+  evaluation: TEvaluation,
+  receipt: ConfirmationReceipt,
+): TEvaluation & { readonly confirmationReceipts: readonly ConfirmationReceipt[] } {
+  return {
+    ...evaluation,
+    confirmationReceipts: [
+      ...(evaluation.confirmationReceipts ?? []),
+      receipt,
+    ],
+  };
+}
+
 export function mapPolicyEngineDecision(
   decision: PolicyEngineDecision,
 ): PolicyGateDecision {

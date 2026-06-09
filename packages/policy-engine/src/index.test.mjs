@@ -5,6 +5,7 @@ import {
   DefaultConfirmationReceiptIssuer,
   DefaultPolicyEngine,
   isAllowedPolicyDecision,
+  validateReceiptForPolicyReevaluation,
 } from "./index.ts";
 
 const now = "2026-06-04T08:00:00.000Z";
@@ -234,7 +235,7 @@ test("returns an exact revocable confirmation request for protected actions", as
   assert.equal(decision.outcome, "requires_confirmation");
 });
 
-test("accepts only a fresh exact confirmation receipt", async () => {
+test("validates fresh exact confirmation receipts for reevaluation only", async () => {
   const engine = new DefaultPolicyEngine(rules, () => now);
   const action = request({
     kind: "persist_local_memory",
@@ -256,41 +257,169 @@ test("accepts only a fresh exact confirmation receipt", async () => {
     confirmationReceipts: [validReceipt],
   });
 
-  assert.equal(allowed.outcome, "allowed");
+  assert.equal(allowed.outcome, "requires_confirmation");
+  assert.equal(
+    allowed.reason,
+    "confirmation_receipt_requires_policy_reevaluation_only",
+  );
   assert.equal(allowed.confirmationReceiptId, "receipt-1");
+  assert.ok(allowed.confirmationRequest);
 
-  for (const invalidReceipt of [
-    receiptFor(action, "medium", { actionId: "different-action" }),
-    receiptFor(action, "medium", {
-      confirmationRequestedAt: "2026-06-04T09:00:00.000Z",
-    }),
-    receiptFor(action, "medium", { scope: "different:scope" }),
-    receiptFor(action, "medium", { purpose: "different_purpose" }),
-    receiptFor(action, "high"),
-    receiptFor(action, "medium", { sensitivity: "public" }),
-    receiptFor(action, "medium", { dataBoundary: "external" }),
-    receiptFor(action, "medium", { retention: "session" }),
-    receiptFor(action, "medium", { impacts: [] }),
-    receiptFor(action, "medium", { id: "" }),
-    receiptFor(action, "medium", { confirmedAt: "2026-06-04T09:00:00.000Z" }),
-    receiptFor(action, "medium", { expiresAt: now }),
-    receiptFor(action, "medium", { revocable: false }),
-    receiptFor(action, "medium", { revokedAt: now }),
-    receiptFor(action, "medium", { approvalDoesNotExecute: false }),
-    receiptFor(action, "medium", {
-      authorizesOnlyPolicyReevaluation: false,
-    }),
-    receiptFor(action, "medium", {
-      executionRequiresSeparatePolicyEvaluation: false,
-    }),
-    receiptFor(action, "medium", { wouldExecuteAction: true }),
-    receiptFor(action, "medium", { performedEffects: ["executed"] }),
-  ]) {
+  const validated = validateReceiptForPolicyReevaluation({
+    receipt: validReceipt,
+    request: action,
+    risk: "medium",
+    impacts: ["privacy_sensitive"],
+    evaluatedAt: now,
+  });
+
+  assert.equal(validated.ok, true);
+  assert.equal(
+    validated.reason,
+    "confirmation_receipt_valid_for_policy_reevaluation",
+  );
+  assert.equal(validated.confirmationReceiptId, "receipt-1");
+  assert.equal(validated.approvalDoesNotExecute, true);
+  assert.equal(validated.authorizesOnlyPolicyReevaluation, true);
+  assert.equal(validated.executionRequiresSeparatePolicyEvaluation, true);
+  assert.equal(validated.wouldExecuteAction, false);
+  assert.equal(validated.actionExecuted, false);
+  assert.equal(validated.adapterCalled, false);
+  assert.equal(validated.executorCalled, false);
+  assert.deepEqual(validated.performedEffects, []);
+
+  const invalidCases = [
+    [
+      "mismatched actionId",
+      receiptFor(action, "medium", { actionId: "different-action" }),
+      "confirmation_receipt_mismatch",
+    ],
+    [
+      "stale future request",
+      receiptFor(action, "medium", {
+        confirmationRequestedAt: "2026-06-04T09:00:00.000Z",
+      }),
+      "confirmation_receipt_stale",
+    ],
+    [
+      "mismatched scope",
+      receiptFor(action, "medium", { scope: "different:scope" }),
+      "confirmation_receipt_mismatch",
+    ],
+    [
+      "mismatched purpose",
+      receiptFor(action, "medium", { purpose: "different_purpose" }),
+      "confirmation_receipt_mismatch",
+    ],
+    ["mismatched risk", receiptFor(action, "high"), "confirmation_receipt_mismatch"],
+    [
+      "mismatched sensitivity",
+      receiptFor(action, "medium", { sensitivity: "public" }),
+      "confirmation_receipt_mismatch",
+    ],
+    [
+      "mismatched data boundary",
+      receiptFor(action, "medium", { dataBoundary: "external" }),
+      "confirmation_receipt_mismatch",
+    ],
+    [
+      "mismatched retention",
+      receiptFor(action, "medium", { retention: "session" }),
+      "confirmation_receipt_mismatch",
+    ],
+    [
+      "mismatched impacts",
+      receiptFor(action, "medium", { impacts: [] }),
+      "confirmation_receipt_mismatch",
+    ],
+    [
+      "malformed id",
+      receiptFor(action, "medium", { id: "" }),
+      "malformed_confirmation_receipt",
+    ],
+    [
+      "stale confirmed at",
+      receiptFor(action, "medium", { confirmedAt: "2026-06-04T09:00:00.000Z" }),
+      "confirmation_receipt_stale",
+    ],
+    [
+      "expired",
+      receiptFor(action, "medium", { expiresAt: now }),
+      "confirmation_receipt_expired",
+    ],
+    [
+      "malformed revocability",
+      receiptFor(action, "medium", { revocable: false }),
+      "malformed_confirmation_receipt",
+    ],
+    [
+      "revoked",
+      receiptFor(action, "medium", { revokedAt: now }),
+      "confirmation_receipt_revoked",
+    ],
+    [
+      "malformed approval execution flag",
+      receiptFor(action, "medium", { approvalDoesNotExecute: false }),
+      "malformed_confirmation_receipt",
+    ],
+    [
+      "malformed reevaluation authority flag",
+      receiptFor(action, "medium", {
+        authorizesOnlyPolicyReevaluation: false,
+      }),
+      "malformed_confirmation_receipt",
+    ],
+    [
+      "malformed separate evaluation flag",
+      receiptFor(action, "medium", {
+        executionRequiresSeparatePolicyEvaluation: false,
+      }),
+      "malformed_confirmation_receipt",
+    ],
+    [
+      "malformed execution intent flag",
+      receiptFor(action, "medium", { wouldExecuteAction: true }),
+      "malformed_confirmation_receipt",
+    ],
+    [
+      "malformed performed effects",
+      receiptFor(action, "medium", { performedEffects: ["executed"] }),
+      "malformed_confirmation_receipt",
+    ],
+  ];
+
+  for (const [name, invalidReceipt, reason] of invalidCases) {
+    const validation = validateReceiptForPolicyReevaluation({
+      receipt: invalidReceipt,
+      request: action,
+      risk: "medium",
+      impacts: ["privacy_sensitive"],
+      evaluatedAt: now,
+    });
+
+    assert.equal(validation.ok, false, name);
+    assert.equal(validation.reason, reason, name);
+    assert.equal(validation.receipt, null, name);
+    assert.equal(validation.confirmationReceiptId, null, name);
+    assert.equal(validation.approvalDoesNotExecute, true, name);
+    assert.equal(validation.authorizesOnlyPolicyReevaluation, true, name);
+    assert.equal(
+      validation.executionRequiresSeparatePolicyEvaluation,
+      true,
+      name,
+    );
+    assert.equal(validation.wouldExecuteAction, false, name);
+    assert.equal(validation.actionExecuted, false, name);
+    assert.equal(validation.adapterCalled, false, name);
+    assert.equal(validation.executorCalled, false, name);
+    assert.deepEqual(validation.performedEffects, [], name);
+
     const decision = await engine.evaluate({
       ...action,
       confirmationReceipts: [invalidReceipt],
     });
     assert.equal(decision.outcome, "requires_confirmation");
+    assert.equal(decision.confirmationReceiptId, undefined, name);
   }
 });
 
@@ -359,9 +488,13 @@ test("issues a non-executing confirmation receipt from an exact approve intent",
     confirmationReceipts: [issued.receipt],
   });
 
-  assert.equal(reevaluated.outcome, "allowed");
-  assert.equal(reevaluated.reason, "active_grant_and_confirmation_allow_action");
+  assert.equal(reevaluated.outcome, "requires_confirmation");
+  assert.equal(
+    reevaluated.reason,
+    "confirmation_receipt_requires_policy_reevaluation_only",
+  );
   assert.equal(reevaluated.confirmationReceiptId, issued.receipt.id);
+  assert.ok(reevaluated.confirmationRequest);
 });
 
 test("receipt issuer fails closed for denial revocation pause unknown and malformed intents", async () => {

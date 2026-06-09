@@ -109,6 +109,13 @@ test("server binds local-only and serves only checked-in HTML fixtures", async (
   }
 });
 
+test("server refuses non-local bind hosts", async () => {
+  await assert.rejects(
+    () => startPreviewServer({ host: "0.0.0.0", port: 0 }),
+    /Dev preview must bind local-only to 127\.0\.0\.1/,
+  );
+});
+
 test("server rejects methods and paths outside the fixture allowlist", async () => {
   const preview = await startPreviewServer({ port: 0 });
 

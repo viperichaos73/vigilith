@@ -59,7 +59,10 @@ conditions in [security-readiness.md](security-readiness.md): every gate
 defaults to `readinessStatus: "unavailable"` and
 `canAcceptFutureWork: false`, and reports missing requirements, visible
 controls required, policy requirements, audit requirements, and retention
-requirements. Pause and revoke transitions always keep
+requirements. They also include provider-neutral milestone maps for
+`unavailable`, `contract_ready`, `ui_ready`, `policy_ready`, `audit_ready`,
+and `integration_ready`, exposing the next missing critical conditions without
+making any real capability ready. Pause and revoke transitions always keep
 `canAcceptFutureWork: false`.
 
 The checklist for crossing from synthetic, mock-only, or dry-run contracts into
@@ -173,11 +176,13 @@ manifest-only lookup, task graph `dry_run`, in-memory runtime audit trace,
 adapter, runtime, and executor paths.
 
 The core runtime readiness gates add a capability-level guard around future
-runtime work. They are not integrations and do not connect Tauri, Electron,
-operating-system APIs, sensor APIs, model providers, adapter clients,
-persistent stores, or executors. They make the required readiness state
-inspectable before any application layer can replace a synthetic, mock-only,
-interface-only, or dry-run boundary with a real one.
+runtime work. Their milestone summaries make the route from `unavailable` to
+`integration_ready` inspectable and show what must be satisfied next, but they
+are not integrations and do not connect Tauri, Electron, operating-system
+APIs, sensor APIs, model providers, adapter clients, persistent stores, or
+executors. They make the required readiness state inspectable before any
+application layer can replace a synthetic, mock-only, interface-only, or
+dry-run boundary with a real one.
 
 The development UI boundary for inspecting this flow, including the static
 synthetic HTML fixture, local interactive dev UI shell, scenario browser, and
@@ -208,8 +213,9 @@ agent-kernel runners, a generated local synthetic dev UI fixture, a local
 interactive dev UI shell, a static agent-kernel inspector fixture, a scenario
 browser model, a desktop placeholder shell, a desktop kernel preview shell
 contract, explicit desktop runtime boundary contracts, runtime readiness gates
-for real sensing, model invocation, adapter I/O, persistent memory, and action
-execution, mock-only adapter manifests, and synthetic examples.
+and milestone maps for real sensing, model invocation, adapter I/O,
+persistent memory, and action execution, mock-only adapter manifests, and
+synthetic examples.
 
 Not implemented today: real observation, account connection, storage of
 sensitive context, real model invocation, external I/O, production desktop

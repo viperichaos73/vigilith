@@ -7,7 +7,7 @@ The mandatory authorization boundary for every proposed Vigilith action.
 - Evaluate active permission grants, action risk, scope, and constraints.
 - Return `blocked`, `requires_confirmation`, or `allowed` with a clear reason.
 - Create narrowly scoped confirmation requests and validate fresh, exact,
-  revocable confirmation receipts.
+  revocable confirmation receipts as reevaluation evidence only.
 - Issue a confirmation receipt from a matching confirmation request and an
   explicit approved UI intent without executing the proposed action.
 - Treat unknown or unclassified action inputs and stale authorization
@@ -54,12 +54,17 @@ carry `approvalDoesNotExecute: true` and `wouldExecuteAction: false`.
 Issued receipts carry `approvalDoesNotExecute: true`,
 `authorizesOnlyPolicyReevaluation: true`,
 `executionRequiresSeparatePolicyEvaluation: true`, `wouldExecuteAction: false`,
-and an empty `performedEffects` list. A receipt authorizes only a later
-policy-engine reevaluation; it does not call an adapter, executor, router, or
-action handler. Deny, revoke, pause, unknown, stale, expired, malformed, and
-execution-shaped intents fail closed and return no receipt.
+and an empty `performedEffects` list. A receipt is only evidence that may be
+attached to a later policy-engine reevaluation. It never directly authorizes
+execution, never converts a protected action to `allowed`, and does not call an
+adapter, executor, router, or action handler. Deny, revoke, pause, unknown,
+stale, expired, malformed, and execution-shaped intents fail closed and return
+no receipt.
 
-`isAllowedPolicyDecision()` is a small provider-neutral helper for downstream
+`validateReceiptForPolicyReevaluation()` is a small provider-neutral helper for
+checking receipt freshness, exact action metadata, revocation, and inert safety
+flags before a caller attaches a receipt to evaluation context.
+`isAllowedPolicyDecision()` is a provider-neutral helper for downstream
 consumers. Core policy does not depend on an action router.
 
 ## Data And Retention

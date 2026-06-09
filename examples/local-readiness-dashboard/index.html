@@ -145,6 +145,7 @@
 
     .overview,
     .boundary,
+    .milestone-map,
     .fail-closed,
     .gate-list {
       display: grid;
@@ -341,7 +342,7 @@
     <header class="topbar">
       <div>
         <h1>Runtime readiness dashboard</h1>
-        <p class="subtitle">Runtime readiness is blocked by default until every gate satisfies missing requirements, visible controls, policy, audit, and retention obligations. This static page renders provider-neutral readiness gates produced from <code>createRuntimeReadinessGates()</code>; it has no sensing, no adapter, no model, no execution, and no real capability connected. It is a dry-run readiness view only, and approval does not execute.</p>
+        <p class="subtitle">Runtime readiness is blocked by default until every gate satisfies missing requirements, visible controls, policy, audit, retention obligations, and readiness milestones. This static page renders provider-neutral readiness gates produced from <code>createRuntimeReadinessGates()</code>; it has no sensing, no adapter, no model, no execution, and no real capability connected. It is a dry-run readiness view only, and approval does not execute.</p>
       </div>
       <div class="badge-row" aria-label="Readiness summary">
         <span class="badge safe">provider-neutral</span>
@@ -366,10 +367,148 @@
         </div>
         <div class="overview-item">
           <strong>blocked by default</strong>
-          <span>Runtime readiness gates fail closed until missing requirements, visible controls, policy, audit, and retention obligations are satisfied.</span>
+          <span>Runtime readiness gates fail closed until missing requirements, visible controls, policy, audit, retention obligations, and readiness milestones are satisfied.</span>
         </div>
       </div>
-      <dl class="kv"><dt>ready gates</dt><dd>0</dd><dt>unavailable gates</dt><dd>5</dd><dt>blocked gates</dt><dd>0</dd><dt>paused gates</dt><dd>0</dd><dt>revoked gates</dt><dd>0</dd></dl>
+      <dl class="kv"><dt>ready gates</dt><dd>0</dd><dt>unavailable gates</dt><dd>5</dd><dt>blocked gates</dt><dd>0</dd><dt>paused gates</dt><dd>0</dd><dt>revoked gates</dt><dd>0</dd><dt>current milestone stages</dt><dd>unavailable: 5, contract_ready: 0, ui_ready: 0, policy_ready: 0, audit_ready: 0, integration_ready: 0</dd><dt>next milestone summary</dt><dd>5 capability milestone map(s) are incomplete with 59 critical condition(s) missing before integration readiness.</dd></dl>
+    </section>
+
+    <section class="milestone-map" aria-label="Readiness milestone map">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Readiness milestone map</h2>
+          <div class="badge-row">
+            <span class="badge review">roadmap contract only</span>
+            <span class="badge blocked">integration not ready</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          <p class="summary">5 capability milestone map(s) are incomplete with 59 critical condition(s) missing before integration readiness. These milestones answer when real work could be considered and what must be satisfied first; they do not connect runtime capabilities.</p>
+          <div class="requirement-grid">
+            <section class="requirement-group" aria-label="real_sensing milestone summary">
+    <h3>real_sensing</h3>
+    <dl class="kv"><dt>current milestone</dt><dd>unavailable</dd><dt>next milestone</dt><dd>contract_ready</dd><dt>integration ready</dt><dd>false</dd><dt>missing critical conditions</dt><dd>11</dd></dl>
+    <p class="summary">real_sensing milestone map is at unavailable; 11 critical condition(s) remain before contract_ready and later stages can be treated as complete.</p>
+    <section class="requirement-group" aria-label="next missing conditions">
+    <h3>next missing conditions</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge neutral">contract</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">real_sensing:contract_ready:source_contract</div>
+    <p>Define provider-neutral source contracts for screen, messages, audio, video, application state, device state, credentials, and token-balance observation without connecting sensor APIs.</p>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge neutral">documentation</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">real_sensing:contract_ready:source_boundary_docs</div>
+    <p>Document sensing trust boundaries, raw-payload non-goals, local-only defaults, and the fact that current packages are synthetic/mock-only.</p>
+  </li>
+    </ul>
+  </section>
+  </section><section class="requirement-group" aria-label="model_invocation milestone summary">
+    <h3>model_invocation</h3>
+    <dl class="kv"><dt>current milestone</dt><dd>unavailable</dd><dt>next milestone</dt><dd>contract_ready</dd><dt>integration ready</dt><dd>false</dd><dt>missing critical conditions</dt><dd>12</dd></dl>
+    <p class="summary">model_invocation milestone map is at unavailable; 12 critical condition(s) remain before contract_ready and later stages can be treated as complete.</p>
+    <section class="requirement-group" aria-label="next missing conditions">
+    <h3>next missing conditions</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge neutral">contract</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">model_invocation:contract_ready:request_response_contract</div>
+    <p>Define provider-neutral request and response metadata contracts for purpose, scope, sensitivity, data boundary, retention, policy metadata, and redaction status.</p>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge neutral">documentation</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">model_invocation:contract_ready:provider_boundary_docs</div>
+    <p>Document that provider-specific endpoints, SDKs, credentials, rate limits, prompt formats, and invocation code belong only in adapters or services.</p>
+  </li>
+    </ul>
+  </section>
+  </section><section class="requirement-group" aria-label="adapter_io milestone summary">
+    <h3>adapter_io</h3>
+    <dl class="kv"><dt>current milestone</dt><dd>unavailable</dd><dt>next milestone</dt><dd>contract_ready</dd><dt>integration ready</dt><dd>false</dd><dt>missing critical conditions</dt><dd>12</dd></dl>
+    <p class="summary">adapter_io milestone map is at unavailable; 12 critical condition(s) remain before contract_ready and later stages can be treated as complete.</p>
+    <section class="requirement-group" aria-label="next missing conditions">
+    <h3>next missing conditions</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge neutral">contract</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">adapter_io:contract_ready:adapter_operation_contract</div>
+    <p>Define provider-neutral contracts for outbound operations, inbound events, account references, credential references, destinations, response categories, and failure categories without network clients.</p>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge neutral">documentation</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">adapter_io:contract_ready:adapter_readme_contract</div>
+    <p>Document adapter capabilities, permissions, authentication, destinations, retention, rate limits, failure modes, trust boundary, license status, and non-goals.</p>
+  </li>
+    </ul>
+  </section>
+  </section><section class="requirement-group" aria-label="persistent_memory milestone summary">
+    <h3>persistent_memory</h3>
+    <dl class="kv"><dt>current milestone</dt><dd>unavailable</dd><dt>next milestone</dt><dd>contract_ready</dd><dt>integration ready</dt><dd>false</dd><dt>missing critical conditions</dt><dd>12</dd></dl>
+    <p class="summary">persistent_memory milestone map is at unavailable; 12 critical condition(s) remain before contract_ready and later stages can be treated as complete.</p>
+    <section class="requirement-group" aria-label="next missing conditions">
+    <h3>next missing conditions</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge neutral">contract</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">persistent_memory:contract_ready:durable_memory_contract</div>
+    <p>Define provider-neutral contracts for memory scopes, minimized records, key state, lock state, encryption requirement, retention cleanup, revocation cleanup, export, deletion, and failure status without storage I/O.</p>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge neutral">documentation</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">persistent_memory:contract_ready:memory_boundary_docs</div>
+    <p>Document that current memory is mock-only or contract-only and does not implement databases, file I/O, encrypted storage, embeddings, backups, or persistent audit storage.</p>
+  </li>
+    </ul>
+  </section>
+  </section><section class="requirement-group" aria-label="action_execution milestone summary">
+    <h3>action_execution</h3>
+    <dl class="kv"><dt>current milestone</dt><dd>unavailable</dd><dt>next milestone</dt><dd>contract_ready</dd><dt>integration ready</dt><dd>false</dd><dt>missing critical conditions</dt><dd>12</dd></dl>
+    <p class="summary">action_execution milestone map is at unavailable; 12 critical condition(s) remain before contract_ready and later stages can be treated as complete.</p>
+    <section class="requirement-group" aria-label="next missing conditions">
+    <h3>next missing conditions</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge neutral">contract</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">action_execution:contract_ready:executor_contract</div>
+    <p>Define provider-neutral action proposal, executor identity, risk, impacts, inputs, outputs, expected effects, dry-run preview, result, failure, rollback/no-rollback, and performed-effects contracts without executors.</p>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge neutral">documentation</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">action_execution:contract_ready:execution_boundary_docs</div>
+    <p>Document that current action packages are dry-run only, preserve executed false, and do not perform filesystem, shell, message, calendar, payment, setting, credential, device, or third-party agent effects.</p>
+  </li>
+    </ul>
+  </section>
+  </section>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="boundary" aria-label="Runtime boundary">
@@ -464,8 +603,82 @@
     </div>
     <div class="gate-body">
       <p class="summary">Real sensing readiness gate is unavailable and blocked by default. Future work remains unavailable through the dashboard until the runtime owner satisfies and documents this gate.</p>
-      <dl class="kv"><dt>readinessStatus</dt><dd>unavailable</dd><dt>canAcceptFutureWork</dt><dd>false</dd><dt>block reasons</dt><dd>capability_unavailable, requirements_missing</dd></dl>
+      <dl class="kv"><dt>readinessStatus</dt><dd>unavailable</dd><dt>canAcceptFutureWork</dt><dd>false</dd><dt>block reasons</dt><dd>capability_unavailable, requirements_missing, milestone_incomplete</dd><dt>current milestone</dt><dd>unavailable</dd><dt>next milestone</dt><dd>contract_ready</dd><dt>missing milestone conditions</dt><dd>11</dd></dl>
       <div class="requirement-grid">
+        <section class="requirement-group" aria-label="milestone stages">
+    <h3>milestone stages</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge safe">unavailable</span>
+      <span class="badge safe">complete</span>
+    </div>
+    <div class="requirement-id">Unavailable</div>
+    <p>Real sensing remains unavailable; only synthetic observations, mocks, or provider-neutral contracts may be used.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>0</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>0</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">contract_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Contract ready</div>
+    <p>Real sensing may be designed only after source-neutral contracts define inputs, outputs, non-goals, and no-runtime boundaries.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">ui_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">UI ready</div>
+    <p>Real sensing may appear in product planning only after visible status, pause, deny, review, and revoke controls are specified.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">policy_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Policy ready</div>
+    <p>Real sensing may be queued for implementation only after every capture interval or callback has a current grant and fail-closed policy gate.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">audit_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Audit ready</div>
+    <p>Real sensing may be reviewed for integration only after minimized audit and retention behavior is complete and failure paths are tested.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>3</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>3</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">integration_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Integration ready</div>
+    <p>Real sensing may be connected only by an application or service owner after all prior milestones, permission docs, tests, and revocation controls are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li>
+    </ul>
+  </section>
+        <section class="requirement-group" aria-label="next missing milestone conditions">
+    <h3>next missing milestone conditions</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge neutral">contract</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">real_sensing:contract_ready:source_contract</div>
+    <p>Define provider-neutral source contracts for screen, messages, audio, video, application state, device state, credentials, and token-balance observation without connecting sensor APIs.</p>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge neutral">documentation</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">real_sensing:contract_ready:source_boundary_docs</div>
+    <p>Document sensing trust boundaries, raw-payload non-goals, local-only defaults, and the fact that current packages are synthetic/mock-only.</p>
+  </li>
+    </ul>
+  </section>
         <section class="requirement-group" aria-label="missing requirements">
     <h3>missing requirements</h3>
     <ul class="requirement-list">
@@ -595,8 +808,82 @@
     </div>
     <div class="gate-body">
       <p class="summary">Model invocation readiness gate is unavailable and blocked by default. Future work remains unavailable through the dashboard until the runtime owner satisfies and documents this gate.</p>
-      <dl class="kv"><dt>readinessStatus</dt><dd>unavailable</dd><dt>canAcceptFutureWork</dt><dd>false</dd><dt>block reasons</dt><dd>capability_unavailable, requirements_missing</dd></dl>
+      <dl class="kv"><dt>readinessStatus</dt><dd>unavailable</dd><dt>canAcceptFutureWork</dt><dd>false</dd><dt>block reasons</dt><dd>capability_unavailable, requirements_missing, milestone_incomplete</dd><dt>current milestone</dt><dd>unavailable</dd><dt>next milestone</dt><dd>contract_ready</dd><dt>missing milestone conditions</dt><dd>12</dd></dl>
       <div class="requirement-grid">
+        <section class="requirement-group" aria-label="milestone stages">
+    <h3>milestone stages</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge safe">unavailable</span>
+      <span class="badge safe">complete</span>
+    </div>
+    <div class="requirement-id">Unavailable</div>
+    <p>Real model invocation remains unavailable; only noop/mock providers and metadata contracts may be used.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>0</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>0</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">contract_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Contract ready</div>
+    <p>Model invocation may be designed only after provider-neutral request, response, redaction, and no-invocation contracts are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">ui_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">UI ready</div>
+    <p>Model invocation may appear in product planning only after users can see destination, data categories, retention, pending confirmations, pause, and revoke state.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">policy_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Policy ready</div>
+    <p>Model invocation may be queued for implementation only after prompt assembly and transmission are guarded by current grants and fail-closed policy checks.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>3</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>3</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">audit_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Audit ready</div>
+    <p>Model invocation may be reviewed for integration only after redacted audit, provider-retention documentation, and failure cleanup tests are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>3</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>3</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">integration_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Integration ready</div>
+    <p>Real model invocation may be connected only through an adapter or service after all prior milestones, provider retention docs, tests, and policy controls are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li>
+    </ul>
+  </section>
+        <section class="requirement-group" aria-label="next missing milestone conditions">
+    <h3>next missing milestone conditions</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge neutral">contract</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">model_invocation:contract_ready:request_response_contract</div>
+    <p>Define provider-neutral request and response metadata contracts for purpose, scope, sensitivity, data boundary, retention, policy metadata, and redaction status.</p>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge neutral">documentation</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">model_invocation:contract_ready:provider_boundary_docs</div>
+    <p>Document that provider-specific endpoints, SDKs, credentials, rate limits, prompt formats, and invocation code belong only in adapters or services.</p>
+  </li>
+    </ul>
+  </section>
         <section class="requirement-group" aria-label="missing requirements">
     <h3>missing requirements</h3>
     <ul class="requirement-list">
@@ -719,8 +1006,82 @@
     </div>
     <div class="gate-body">
       <p class="summary">Adapter I/O readiness gate is unavailable and blocked by default. Future work remains unavailable through the dashboard until the runtime owner satisfies and documents this gate.</p>
-      <dl class="kv"><dt>readinessStatus</dt><dd>unavailable</dd><dt>canAcceptFutureWork</dt><dd>false</dd><dt>block reasons</dt><dd>capability_unavailable, requirements_missing</dd></dl>
+      <dl class="kv"><dt>readinessStatus</dt><dd>unavailable</dd><dt>canAcceptFutureWork</dt><dd>false</dd><dt>block reasons</dt><dd>capability_unavailable, requirements_missing, milestone_incomplete</dd><dt>current milestone</dt><dd>unavailable</dd><dt>next milestone</dt><dd>contract_ready</dd><dt>missing milestone conditions</dt><dd>12</dd></dl>
       <div class="requirement-grid">
+        <section class="requirement-group" aria-label="milestone stages">
+    <h3>milestone stages</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge safe">unavailable</span>
+      <span class="badge safe">complete</span>
+    </div>
+    <div class="requirement-id">Unavailable</div>
+    <p>Real adapter I/O remains unavailable; only mock manifests, compatibility contracts, and dry-run proposals may be used.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>0</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>0</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">contract_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Contract ready</div>
+    <p>Adapter I/O may be designed only after provider-neutral operation, event, credential, and no-direct-execution contracts are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">ui_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">UI ready</div>
+    <p>Adapter I/O may appear in product planning only after account, destination, operation, pause, disconnect, deny, review, and revoke controls are specified.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">policy_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Policy ready</div>
+    <p>Adapter I/O may be queued for implementation only after outbound transmission, inbound events, credential use, and provider-side state changes are policy-gated.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>3</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>3</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">audit_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Audit ready</div>
+    <p>Adapter I/O may be reviewed for integration only after redacted operation audit, retry cleanup, teardown, and external-failure tests are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>3</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>3</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">integration_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Integration ready</div>
+    <p>Real adapter I/O may be connected only through an adapter or service after all prior milestones, license review, docs, and tests are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li>
+    </ul>
+  </section>
+        <section class="requirement-group" aria-label="next missing milestone conditions">
+    <h3>next missing milestone conditions</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge neutral">contract</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">adapter_io:contract_ready:adapter_operation_contract</div>
+    <p>Define provider-neutral contracts for outbound operations, inbound events, account references, credential references, destinations, response categories, and failure categories without network clients.</p>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge neutral">documentation</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">adapter_io:contract_ready:adapter_readme_contract</div>
+    <p>Document adapter capabilities, permissions, authentication, destinations, retention, rate limits, failure modes, trust boundary, license status, and non-goals.</p>
+  </li>
+    </ul>
+  </section>
         <section class="requirement-group" aria-label="missing requirements">
     <h3>missing requirements</h3>
     <ul class="requirement-list">
@@ -843,8 +1204,82 @@
     </div>
     <div class="gate-body">
       <p class="summary">Persistent memory readiness gate is unavailable and blocked by default. Future work remains unavailable through the dashboard until the runtime owner satisfies and documents this gate.</p>
-      <dl class="kv"><dt>readinessStatus</dt><dd>unavailable</dd><dt>canAcceptFutureWork</dt><dd>false</dd><dt>block reasons</dt><dd>capability_unavailable, requirements_missing</dd></dl>
+      <dl class="kv"><dt>readinessStatus</dt><dd>unavailable</dd><dt>canAcceptFutureWork</dt><dd>false</dd><dt>block reasons</dt><dd>capability_unavailable, requirements_missing, milestone_incomplete</dd><dt>current milestone</dt><dd>unavailable</dd><dt>next milestone</dt><dd>contract_ready</dd><dt>missing milestone conditions</dt><dd>12</dd></dl>
       <div class="requirement-grid">
+        <section class="requirement-group" aria-label="milestone stages">
+    <h3>milestone stages</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge safe">unavailable</span>
+      <span class="badge safe">complete</span>
+    </div>
+    <div class="requirement-id">Unavailable</div>
+    <p>Persistent memory remains unavailable; only in-memory mocks and contract-only write-boundary evaluators may be used.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>0</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>0</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">contract_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Contract ready</div>
+    <p>Persistent memory may be designed only after provider-neutral durable write, read, encryption, key, cleanup, and no-storage contracts are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">ui_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">UI ready</div>
+    <p>Persistent memory may appear in product planning only after active scopes, retention deadlines, cleanup state, review, delete, export, pause, and revoke controls are specified.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">policy_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Policy ready</div>
+    <p>Persistent memory may be queued for implementation only after reads and writes are guarded by current grants, key state, cleanup state, retention, and policy checks.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>3</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>3</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">audit_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Audit ready</div>
+    <p>Persistent memory may be reviewed for integration only after redacted memory audit, full cleanup semantics, revocation cleanup, and storage-failure tests are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>3</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>3</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">integration_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Integration ready</div>
+    <p>Persistent memory may be connected only by a storage owner after all prior milestones, encryption/key management docs, retention controls, and tests are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li>
+    </ul>
+  </section>
+        <section class="requirement-group" aria-label="next missing milestone conditions">
+    <h3>next missing milestone conditions</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge neutral">contract</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">persistent_memory:contract_ready:durable_memory_contract</div>
+    <p>Define provider-neutral contracts for memory scopes, minimized records, key state, lock state, encryption requirement, retention cleanup, revocation cleanup, export, deletion, and failure status without storage I/O.</p>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge neutral">documentation</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">persistent_memory:contract_ready:memory_boundary_docs</div>
+    <p>Document that current memory is mock-only or contract-only and does not implement databases, file I/O, encrypted storage, embeddings, backups, or persistent audit storage.</p>
+  </li>
+    </ul>
+  </section>
         <section class="requirement-group" aria-label="missing requirements">
     <h3>missing requirements</h3>
     <ul class="requirement-list">
@@ -967,8 +1402,82 @@
     </div>
     <div class="gate-body">
       <p class="summary">Action execution readiness gate is unavailable and blocked by default. Future work remains unavailable through the dashboard until the runtime owner satisfies and documents this gate.</p>
-      <dl class="kv"><dt>readinessStatus</dt><dd>unavailable</dd><dt>canAcceptFutureWork</dt><dd>false</dd><dt>block reasons</dt><dd>capability_unavailable, requirements_missing</dd></dl>
+      <dl class="kv"><dt>readinessStatus</dt><dd>unavailable</dd><dt>canAcceptFutureWork</dt><dd>false</dd><dt>block reasons</dt><dd>capability_unavailable, requirements_missing, milestone_incomplete</dd><dt>current milestone</dt><dd>unavailable</dd><dt>next milestone</dt><dd>contract_ready</dd><dt>missing milestone conditions</dt><dd>12</dd></dl>
       <div class="requirement-grid">
+        <section class="requirement-group" aria-label="milestone stages">
+    <h3>milestone stages</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge safe">unavailable</span>
+      <span class="badge safe">complete</span>
+    </div>
+    <div class="requirement-id">Unavailable</div>
+    <p>Real action execution remains unavailable; only proposals, policy metadata, and dry-run action results may be used.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>0</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>0</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">contract_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Contract ready</div>
+    <p>Action execution may be designed only after provider-neutral proposal, dry-run preview, executor, result, rollback, and no-effects contracts are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">ui_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">UI ready</div>
+    <p>Action execution may appear in product planning only after dry-run previews, queue status, confirmation, deny, pause, review, and revoke controls are specified.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">policy_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Policy ready</div>
+    <p>Action execution may be queued for implementation only after every proposed action is classified and evaluated immediately before execution with fresh confirmation when required.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>3</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>3</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">audit_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Audit ready</div>
+    <p>Action execution may be reviewed for integration only after complete effect audit, retention behavior, rollback disclosure, and failure-path tests are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>3</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>3</dd></dl>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge review">integration_ready</span>
+      <span class="badge blocked">incomplete</span>
+    </div>
+    <div class="requirement-id">Integration ready</div>
+    <p>Real action execution may be connected only by an application or adapter owner after all prior milestones, policy owner approval, docs, and tests are complete.</p>
+    <dl class="kv"><dt>critical conditions</dt><dd>2</dd><dt>satisfied</dt><dd>0</dd><dt>missing</dt><dd>2</dd></dl>
+  </li>
+    </ul>
+  </section>
+        <section class="requirement-group" aria-label="next missing milestone conditions">
+    <h3>next missing milestone conditions</h3>
+    <ul class="requirement-list">
+      <li>
+    <div class="requirement-meta">
+      <span class="badge neutral">contract</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">action_execution:contract_ready:executor_contract</div>
+    <p>Define provider-neutral action proposal, executor identity, risk, impacts, inputs, outputs, expected effects, dry-run preview, result, failure, rollback/no-rollback, and performed-effects contracts without executors.</p>
+  </li><li>
+    <div class="requirement-meta">
+      <span class="badge neutral">documentation</span>
+      <span class="badge blocked">missing</span>
+    </div>
+    <div class="requirement-id">action_execution:contract_ready:execution_boundary_docs</div>
+    <p>Document that current action packages are dry-run only, preserve executed false, and do not perform filesystem, shell, message, calendar, payment, setting, credential, device, or third-party agent effects.</p>
+  </li>
+    </ul>
+  </section>
         <section class="requirement-group" aria-label="missing requirements">
     <h3>missing requirements</h3>
     <ul class="requirement-list">

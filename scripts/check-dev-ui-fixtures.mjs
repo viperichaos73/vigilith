@@ -57,8 +57,11 @@ const fixtures = [
   },
 ];
 const generatedFixturePaths = new Set(fixtures.map((fixture) => fixture.path));
+const checkedInPreviewFixturePaths =
+  await discoverCheckedInPreviewFixturePaths();
 const optionalReadinessDashboardFixturePaths =
   await discoverOptionalReadinessDashboardFixturePaths();
+const validatedCheckedInPreviewFixturePaths = new Set();
 
 let hasDrift = false;
 
@@ -76,9 +79,11 @@ for (const fixture of fixtures) {
 
   if (!writeFixtures) {
     fixture.validate(checkedInHtml, fixture.path);
+    validatedCheckedInPreviewFixturePaths.add(fixture.path);
   }
 
   if (checkedInHtml === fixture.html) {
+    validatedCheckedInPreviewFixturePaths.add(fixture.path);
     console.log(`ok ${fixture.path}`);
     continue;
   }
@@ -87,6 +92,7 @@ for (const fixture of fixtures) {
 
   if (writeFixtures) {
     await writeFile(fixturePath, fixture.html, "utf8");
+    validatedCheckedInPreviewFixturePaths.add(fixture.path);
     console.log(`updated ${fixture.path}`);
     continue;
   }
@@ -107,6 +113,17 @@ for (const fixture of fixtures) {
 for (const fixturePath of optionalReadinessDashboardFixturePaths) {
   const checkedInHtml = await readFile(join(repoRoot, fixturePath), "utf8");
   validateOptionalReadinessDashboardFixture(checkedInHtml, fixturePath);
+  validatedCheckedInPreviewFixturePaths.add(fixturePath);
+  console.log(`ok ${fixturePath}`);
+}
+
+for (const fixturePath of checkedInPreviewFixturePaths) {
+  if (validatedCheckedInPreviewFixturePaths.has(fixturePath)) {
+    continue;
+  }
+
+  const checkedInHtml = await readFile(join(repoRoot, fixturePath), "utf8");
+  validateCheckedInPreviewFixture(checkedInHtml, fixturePath);
   console.log(`ok ${fixturePath}`);
 }
 
@@ -135,6 +152,7 @@ function validateSyntheticFixture(html, fixturePath) {
 
 function validateInteractiveFixture(html, fixturePath) {
   assertPreviewSafetyRegressionBoundary(html, fixturePath);
+  assertNoForbiddenInteractiveRuntimePatterns(html, fixturePath);
   assertContains(
     html,
     "No network, storage, device, adapter, or executor API is connected.",
@@ -190,6 +208,12 @@ function validateReadinessDashboardFixture(html, fixturePath) {
     "adapter_io",
     "persistent_memory",
     "action_execution",
+    "Readiness milestone map",
+    "roadmap contract only",
+    "milestone stages",
+    "next missing milestone conditions",
+    "contract_ready",
+    "integration_ready",
     "missing requirements",
     "visible controls",
     "policy requirements",
@@ -209,27 +233,74 @@ function validateOptionalReadinessDashboardFixture(html, fixturePath) {
   assertPreviewSafetyRegressionBoundary(html, fixturePath);
 }
 
+function validateCheckedInPreviewFixture(html, fixturePath) {
+  assertPreviewSafetyRegressionBoundary(html, fixturePath);
+
+  if (fixturePath === "examples/local-interactive-dev-ui-shell/index.html") {
+    assertNoForbiddenInteractiveRuntimePatterns(html, fixturePath);
+  }
+}
+
 function assertPreviewSafetyRegressionBoundary(html, fixturePath) {
-  assertNoStaticApiPatterns(html, fixturePath);
+  assertNoForbiddenPreviewApiPatterns(html, fixturePath);
   assertRequiredSafetyCopy(html, fixturePath);
 }
 
-function assertNoStaticApiPatterns(html, fixturePath) {
+function assertNoForbiddenPreviewApiPatterns(html, fixturePath) {
   for (const [pattern, label] of [
     [/\bfetch\b/i, "network fetch"],
     [/\bXMLHttpRequest\b/i, "XMLHttpRequest"],
     [/\bWebSocket\b/i, "WebSocket"],
     [/\bsendBeacon\b/i, "sendBeacon"],
-    [/\blocalStorage\b/i, "localStorage"],
-    [/\bsessionStorage\b/i, "sessionStorage"],
+    [
+      /\blocalStorage\b|\bsessionStorage\b|\bnavigator\s*\.\s*storage\b/i,
+      "storage API",
+    ],
     [/\bindexedDB\b/i, "indexedDB"],
-    [/\bdocument\s*\.\s*cookie\b/i, "document.cookie"],
-    [/\bnavigator\s*\.\s*clipboard\b/i, "clipboard"],
-    [/\bnavigator\s*\.\s*mediaDevices\b/i, "mediaDevices"],
-    [/\bnavigator\s*\.\s*storage\b/i, "navigator.storage"],
+    [/\bdocument\s*\.\s*cookie\b|\bcookieStore\b/i, "cookie API"],
+    [/\bnavigator\s*\.\s*clipboard\b|\bClipboardItem\b/i, "clipboard API"],
+    [/\bnavigator\s*\.\s*mediaDevices\b|\bmediaDevices\s*\./i, "mediaDevices"],
     [/\bgetUserMedia\b/i, "getUserMedia"],
     [/\bgetDisplayMedia\b/i, "getDisplayMedia"],
+    [
+      /\bshowOpenFilePicker\b|\bshowSaveFilePicker\b|\bshowDirectoryPicker\b|\bFileSystem(?:File|Directory)?Handle\b/i,
+      "browser filesystem API",
+    ],
     [/\bserviceWorker\b/i, "serviceWorker"],
+  ]) {
+    assertNoPattern(html, pattern, fixturePath, label);
+  }
+}
+
+function assertNoForbiddenInteractiveRuntimePatterns(html, fixturePath) {
+  assertNoForbiddenPreviewApiPatterns(html, fixturePath);
+
+  for (const [pattern, label] of [
+    [/\bchild_process\b/i, "child_process"],
+    [/\bexec(?:File)?(?:Sync)?\s*\(/i, "shell exec"],
+    [/\bspawn(?:Sync)?\s*\(/i, "shell spawn"],
+    [/\bshelljs\b/i, "shelljs"],
+    [/\b(?:node:fs|node:fs\/promises)\b/i, "Node filesystem module"],
+    [
+      /\brequire\s*\(\s*["'](?:node:)?fs(?:\/promises)?["']\s*\)/i,
+      "filesystem require",
+    ],
+    [
+      /\bimport\s*\(\s*["'](?:node:)?fs(?:\/promises)?["']\s*\)/i,
+      "filesystem import",
+    ],
+    [
+      /\b(?:readFile|writeFile|appendFile|copyFile|rename|unlink|rm|mkdir|rmdir)(?:Sync)?\s*\(/i,
+      "filesystem operation",
+    ],
+    [
+      /\b(?:http|https|net|tls|dns)\s*\.\s*(?:request|get|connect|lookup|resolve)\s*\(/i,
+      "Node network operation",
+    ],
+    [/\b(?:curl|wget)\s+https?:\/\//i, "network shell command"],
+    [/\b(?:bash|sh|zsh|fish)\s+-c\b/i, "shell command"],
+    [/\b(?:powershell|pwsh|cmd\.exe)\b/i, "platform shell command"],
+    [/\bwindow\s*\.\s*open\s*\(/i, "window.open"],
   ]) {
     assertNoPattern(html, pattern, fixturePath, label);
   }
@@ -300,7 +371,9 @@ function normalizePageText(html) {
 }
 
 async function discoverOptionalReadinessDashboardFixturePaths() {
-  const exampleHtmlPaths = await findExampleIndexHtmlPaths(join(repoRoot, "examples"));
+  const exampleHtmlPaths = await findExampleIndexHtmlPaths(
+    join(repoRoot, "examples"),
+  );
 
   return exampleHtmlPaths
     .filter((fixturePath) => !generatedFixturePaths.has(fixturePath))
@@ -308,6 +381,10 @@ async function discoverOptionalReadinessDashboardFixturePaths() {
       /(?:readiness.*dashboard|dashboard.*readiness)/i.test(fixturePath),
     )
     .sort();
+}
+
+async function discoverCheckedInPreviewFixturePaths() {
+  return findExampleIndexHtmlPaths(join(repoRoot, "examples"));
 }
 
 async function findExampleIndexHtmlPaths(directory) {

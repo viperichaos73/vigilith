@@ -41,6 +41,14 @@ impacts, and permission grants. Missing or partial context fails closed with
 retention from an
 action proposal.
 
+`attachReceiptToEvaluationContext()` is a small immutable helper for attaching
+a confirmation receipt to the next policy-engine evaluation context. It does
+not validate receipts, call an executor, call an adapter, create a receipt
+store, or change router disposition by itself. A receipt that reaches
+`PolicyEngineGate` can only be considered by the policy engine during
+reevaluation, and protected actions still return `requires_confirmation` or
+`blocked` when policy requires it.
+
 ## Policy-Memory Mapping
 
 `PolicyGateRequest` includes explicit mapping slots for a future
@@ -59,7 +67,9 @@ Current mapping limits:
   persistence.
 - `impacts` map high/critical risk and risk factors to disposition floors.
 - `permissionGrants` and `confirmationReceipts` are empty placeholders because
-  `ActionProposal` does not yet carry policy-memory grant or receipt records.
+  `ActionProposal` does not carry policy-memory grant or receipt records.
+  Explicit receipt records may be attached to direct `PolicyEngineGate`
+  evaluation context, but they are reevaluation evidence only.
 
 Concrete external executors remain out of scope. Future real execution must
 obtain a current policy decision immediately before execution.

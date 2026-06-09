@@ -14,7 +14,11 @@ const expectedStateContract = {
     runtimeCanAcceptFutureWork: true,
     desktopBlockReasons: [],
     gateStatus: "unavailable",
-    gateBlockReasons: ["capability_unavailable", "requirements_missing"],
+    gateBlockReasons: [
+      "capability_unavailable",
+      "requirements_missing",
+      "milestone_incomplete",
+    ],
   },
   preview: {
     previewSurface: "agent_kernel",
@@ -23,7 +27,11 @@ const expectedStateContract = {
     runtimeCanAcceptFutureWork: true,
     desktopBlockReasons: [],
     gateStatus: "unavailable",
-    gateBlockReasons: ["capability_unavailable", "requirements_missing"],
+    gateBlockReasons: [
+      "capability_unavailable",
+      "requirements_missing",
+      "milestone_incomplete",
+    ],
   },
   paused: {
     previewSurface: "synthetic",
@@ -32,7 +40,11 @@ const expectedStateContract = {
     runtimeCanAcceptFutureWork: false,
     desktopBlockReasons: ["runtime_paused"],
     gateStatus: "paused",
-    gateBlockReasons: ["runtime_paused", "requirements_missing"],
+    gateBlockReasons: [
+      "runtime_paused",
+      "requirements_missing",
+      "milestone_incomplete",
+    ],
   },
   revoked: {
     previewSurface: "synthetic",
@@ -41,7 +53,11 @@ const expectedStateContract = {
     runtimeCanAcceptFutureWork: false,
     desktopBlockReasons: ["permission_revoked"],
     gateStatus: "revoked",
-    gateBlockReasons: ["permission_revoked", "requirements_missing"],
+    gateBlockReasons: [
+      "permission_revoked",
+      "requirements_missing",
+      "milestone_incomplete",
+    ],
   },
   blocked: {
     previewSurface: "synthetic",
@@ -50,7 +66,11 @@ const expectedStateContract = {
     runtimeCanAcceptFutureWork: false,
     desktopBlockReasons: ["policy_blocked"],
     gateStatus: "blocked",
-    gateBlockReasons: ["policy_blocked", "requirements_missing"],
+    gateBlockReasons: [
+      "policy_blocked",
+      "requirements_missing",
+      "milestone_incomplete",
+    ],
   },
 };
 

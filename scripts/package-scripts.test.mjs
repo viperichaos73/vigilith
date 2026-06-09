@@ -11,8 +11,17 @@ test("root test script keeps workspace, script, and fixture checks wired", () =>
     packageJson.scripts?.test,
     "pnpm --recursive --if-present test && node --test scripts/*.test.mjs && pnpm examples:check-fixtures",
   );
+  assert.deepEqual(packageJson.scripts?.test.split(" && "), [
+    "pnpm --recursive --if-present test",
+    "node --test scripts/*.test.mjs",
+    "pnpm examples:check-fixtures",
+  ]);
   assert.equal(
     packageJson.scripts?.["examples:check-fixtures"],
     "node scripts/check-dev-ui-fixtures.mjs --check",
+  );
+  assert.equal(
+    packageJson.scripts?.["examples:write-fixtures"],
+    "node scripts/check-dev-ui-fixtures.mjs --write",
   );
 });

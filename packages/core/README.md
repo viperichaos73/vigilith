@@ -9,8 +9,8 @@ Provider-neutral contracts for composing Vigilith's ambient agent loop.
   and execution.
 - Define an in-memory runtime audit trace contract that links planner, task,
   action, policy, permission, and UI-intent records through stable identifiers.
-- Define runtime readiness gates for real sensing, model invocation, adapter
-  I/O, persistent memory, and action execution.
+- Define runtime readiness gates and milestone maps for real sensing, model
+  invocation, adapter I/O, persistent memory, and action execution.
 - Provide deterministic test doubles that never capture, transmit, execute, or
   retain real user data.
 - Remain free of concrete providers, sensors, policy engines, storage engines,
@@ -65,9 +65,18 @@ policy outcomes.
 
 Every gate defaults to `readinessStatus: "unavailable"`,
 `canAcceptFutureWork: false`, and block reasons that include missing
-requirements. Each gate reports the missing requirements, visible controls
-required, policy requirements, audit requirements, and retention requirements
-that must be satisfied before real work can be accepted.
+requirements and incomplete milestones. Each gate reports the missing
+requirements, visible controls required, policy requirements, audit
+requirements, retention requirements, and milestone summary that must be
+satisfied before real work can be accepted.
+
+`runtimeReadinessMilestoneCatalog` defines the provider-neutral route from
+`unavailable` to `contract_ready`, `ui_ready`, `policy_ready`, `audit_ready`,
+and `integration_ready` for each capability. The milestone map answers
+"when could this be considered?" and "what is still missing?" only. It is not
+a readiness switch: `canAcceptFutureWork` remains false unless the gate is
+explicitly ready, all gate requirements are cleared, and every critical
+milestone condition through `integration_ready` is satisfied.
 
 Pause and revoke transitions are explicit: `stopRuntimeReadinessGate` and
 `stopRuntimeReadinessGates` set the relevant gate status to `paused` or

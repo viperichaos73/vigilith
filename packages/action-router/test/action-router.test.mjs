@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createActionProposal, createInputSummary } from "@vigilith/actions";
-import { DefaultPolicyEngine } from "@vigilith/policy-engine";
+import {
+  DefaultConfirmationReceiptIssuer,
+  DefaultPolicyEngine,
+} from "@vigilith/policy-engine";
 import {
   ConservativeMockPolicyGate,
   MockActionRouter,
   PolicyGateAdapter,
   PolicyEngineGate,
+  attachReceiptToEvaluationContext,
   mapPolicyOutcome,
   mapProposalToPolicyGateRequest,
 } from "../src/index.ts";
@@ -97,6 +101,27 @@ function evaluation(overrides = {}) {
     impacts: [],
     permissionGrants: [grantFor()],
     ...overrides,
+  };
+}
+
+function approvedIntentFor(confirmationRequest) {
+  return {
+    type: "approve_confirmation_requested",
+    confirmationRequestId: confirmationRequest.id,
+    confirmationRequestedAt: confirmationRequest.requestedAt,
+    actionId: confirmationRequest.actionId,
+    actionKind: confirmationRequest.actionKind,
+    scope: confirmationRequest.scope,
+    purpose: confirmationRequest.purpose,
+    risk: confirmationRequest.risk,
+    sensitivity: confirmationRequest.sensitivity,
+    dataBoundary: confirmationRequest.dataBoundary,
+    retention: confirmationRequest.retention,
+    impacts: confirmationRequest.impacts,
+    expiresAt: confirmationRequest.expiresAt,
+    approvedAt: evaluatedAt,
+    approvalDoesNotExecute: true,
+    wouldExecuteAction: false,
   };
 }
 
@@ -488,4 +513,54 @@ test("PolicyEngineGate routes through policy-memory decisions", async () => {
   assert.equal(result.status, "dry_run");
   assert.equal(result.executed, false);
   assert.deepEqual(result.executionPlan.permissionGrantIds, undefined);
+});
+
+test("confirmation receipt attaches only to policy reevaluation and cannot auto execute", async () => {
+  const rules = {
+    ...localDraftRules,
+    create_local_draft: {
+      ...localDraftRules.create_local_draft,
+      confirmation: "requires_confirmation",
+    },
+  };
+  const router = policyEngineRouter(rules);
+  const candidate = localDraftProposal();
+  const initial = await router.route(candidate, evaluation());
+
+  assert.equal(initial.gateDecision.outcome, "requires_confirmation");
+  assert.equal(initial.policyDecision.outcome, "requires_confirmation");
+  assert.equal(initial.status, "requires_confirmation");
+  assert.equal(initial.executed, false);
+  assert.equal(initial.executionPlan.executed, false);
+  assert.ok(initial.policyDecision.confirmationRequest);
+
+  const issued = new DefaultConfirmationReceiptIssuer(() => evaluatedAt).issue({
+    confirmationRequest: initial.policyDecision.confirmationRequest,
+    uiIntent: approvedIntentFor(initial.policyDecision.confirmationRequest),
+  });
+
+  assert.equal(issued.ok, true);
+  assert.equal(issued.approvalDoesNotExecute, true);
+  assert.equal(issued.wouldExecuteAction, false);
+  assert.deepEqual(issued.performedEffects, []);
+
+  const evaluationWithReceipt = attachReceiptToEvaluationContext(
+    evaluation(),
+    issued.receipt,
+  );
+  const reevaluated = await router.route(candidate, evaluationWithReceipt);
+
+  assert.equal(
+    reevaluated.gateDecision.reason,
+    "confirmation_receipt_requires_policy_reevaluation_only",
+  );
+  assert.equal(reevaluated.gateDecision.outcome, "requires_confirmation");
+  assert.equal(reevaluated.policyDecision.outcome, "requires_confirmation");
+  assert.equal(reevaluated.policyDecision.confirmationReceiptId, issued.receipt.id);
+  assert.ok(reevaluated.policyDecision.confirmationRequest);
+  assert.equal(reevaluated.status, "requires_confirmation");
+  assert.equal(reevaluated.executionPlan.executionMode, "dry_run");
+  assert.equal(reevaluated.executionPlan.executed, false);
+  assert.equal(reevaluated.executed, false);
+  assert.equal("confirmationReceipts" in reevaluated.executionPlan, false);
 });

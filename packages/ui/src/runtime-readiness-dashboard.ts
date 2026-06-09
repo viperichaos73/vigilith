@@ -19,9 +19,33 @@ export type RuntimeReadinessDashboardStatus =
 export type RuntimeReadinessDashboardBlockReason =
   | "capability_unavailable"
   | "requirements_missing"
+  | "milestone_incomplete"
   | "policy_blocked"
   | "runtime_paused"
   | "permission_revoked";
+
+export const runtimeReadinessDashboardMilestoneStages = [
+  "unavailable",
+  "contract_ready",
+  "ui_ready",
+  "policy_ready",
+  "audit_ready",
+  "integration_ready",
+] as const;
+
+export type RuntimeReadinessDashboardMilestoneStage =
+  (typeof runtimeReadinessDashboardMilestoneStages)[number];
+
+export type RuntimeReadinessDashboardMilestoneConditionCategory =
+  | "contract"
+  | "documentation"
+  | "visible_control"
+  | "permission"
+  | "policy"
+  | "audit"
+  | "retention"
+  | "test"
+  | "integration_boundary";
 
 export type RuntimeReadinessDashboardRequirementStage =
   | "implementation"
@@ -55,6 +79,39 @@ export interface RuntimeReadinessDashboardSourceMissingRequirement
   readonly stage: RuntimeReadinessDashboardRequirementStage;
 }
 
+export interface RuntimeReadinessDashboardSourceMilestoneCondition {
+  readonly id: string;
+  readonly category: RuntimeReadinessDashboardMilestoneConditionCategory;
+  readonly summary: string;
+  readonly critical: true;
+  readonly satisfied: boolean;
+}
+
+export interface RuntimeReadinessDashboardSourceMilestoneStatus {
+  readonly stage: RuntimeReadinessDashboardMilestoneStage;
+  readonly label: string;
+  readonly entrySummary: string;
+  readonly complete: boolean;
+  readonly criticalConditionCount: number;
+  readonly satisfiedCriticalConditionCount: number;
+  readonly missingCriticalConditionCount: number;
+  readonly conditions: readonly RuntimeReadinessDashboardSourceMilestoneCondition[];
+  readonly missingCriticalConditions: readonly RuntimeReadinessDashboardSourceMilestoneCondition[];
+}
+
+export interface RuntimeReadinessDashboardSourceMilestoneSummary {
+  readonly kind: "runtime_readiness_milestone_summary";
+  readonly capability: RuntimeReadinessDashboardCapability;
+  readonly currentStage: RuntimeReadinessDashboardMilestoneStage;
+  readonly nextStage: RuntimeReadinessDashboardMilestoneStage | null;
+  readonly integrationReady: boolean;
+  readonly allCriticalConditionsSatisfied: boolean;
+  readonly missingCriticalConditionCount: number;
+  readonly nextMissingCriticalConditions: readonly RuntimeReadinessDashboardSourceMilestoneCondition[];
+  readonly stages: readonly RuntimeReadinessDashboardSourceMilestoneStatus[];
+  readonly summary: string;
+}
+
 export interface RuntimeReadinessDashboardSourceBoundary {
   readonly desktopFrameworkApiConnected: boolean;
   readonly osApiConnected: boolean;
@@ -73,6 +130,7 @@ export interface RuntimeReadinessDashboardSourceGate {
   readonly policyRequirements: readonly RuntimeReadinessDashboardSourceRequirement[];
   readonly auditRequirements: readonly RuntimeReadinessDashboardSourceRequirement[];
   readonly retentionRequirements: readonly RuntimeReadinessDashboardSourceRequirement[];
+  readonly milestoneSummary: RuntimeReadinessDashboardSourceMilestoneSummary;
   readonly runtimeApiBoundary: RuntimeReadinessDashboardSourceBoundary;
   readonly summary: string;
 }
@@ -82,8 +140,47 @@ export interface RuntimeReadinessDashboardSourceModel {
   readonly gates: Readonly<
     Record<RuntimeReadinessDashboardCapability, RuntimeReadinessDashboardSourceGate>
   >;
+  readonly milestoneSummaries: Readonly<
+    Record<
+      RuntimeReadinessDashboardCapability,
+      RuntimeReadinessDashboardSourceMilestoneSummary
+    >
+  >;
   readonly canAcceptFutureWork: boolean;
   readonly runtimeApiBoundary: RuntimeReadinessDashboardSourceBoundary;
+  readonly summary: string;
+}
+
+export interface RuntimeReadinessDashboardMilestoneConditionViewModel {
+  readonly id: string;
+  readonly category: RuntimeReadinessDashboardMilestoneConditionCategory;
+  readonly summary: string;
+  readonly critical: true;
+  readonly satisfied: boolean;
+}
+
+export interface RuntimeReadinessDashboardMilestoneStageViewModel {
+  readonly stage: RuntimeReadinessDashboardMilestoneStage;
+  readonly label: string;
+  readonly entrySummary: string;
+  readonly complete: boolean;
+  readonly criticalConditionCount: number;
+  readonly satisfiedCriticalConditionCount: number;
+  readonly missingCriticalConditionCount: number;
+  readonly conditions: readonly RuntimeReadinessDashboardMilestoneConditionViewModel[];
+  readonly missingCriticalConditions: readonly RuntimeReadinessDashboardMilestoneConditionViewModel[];
+}
+
+export interface RuntimeReadinessDashboardMilestoneSummaryViewModel {
+  readonly kind: "runtime_readiness_dashboard_milestone_summary";
+  readonly capability: RuntimeReadinessDashboardCapability;
+  readonly currentStage: RuntimeReadinessDashboardMilestoneStage;
+  readonly nextStage: RuntimeReadinessDashboardMilestoneStage | null;
+  readonly integrationReady: boolean;
+  readonly allCriticalConditionsSatisfied: boolean;
+  readonly missingCriticalConditionCount: number;
+  readonly nextMissingCriticalConditions: readonly RuntimeReadinessDashboardMilestoneConditionViewModel[];
+  readonly stages: readonly RuntimeReadinessDashboardMilestoneStageViewModel[];
   readonly summary: string;
 }
 
@@ -106,6 +203,7 @@ export interface RuntimeReadinessDashboardGateViewModel {
   readonly policyRequirements: readonly RuntimeReadinessDashboardRequirementViewModel[];
   readonly auditRequirements: readonly RuntimeReadinessDashboardRequirementViewModel[];
   readonly retentionRequirements: readonly RuntimeReadinessDashboardRequirementViewModel[];
+  readonly milestoneSummary: RuntimeReadinessDashboardMilestoneSummaryViewModel;
   readonly summary: string;
 }
 
@@ -151,6 +249,11 @@ export interface RuntimeReadinessDashboardViewModel {
   readonly pausedGateCount: number;
   readonly revokedGateCount: number;
   readonly readyGateCount: number;
+  readonly milestoneStageCounts: Readonly<
+    Record<RuntimeReadinessDashboardMilestoneStage, number>
+  >;
+  readonly milestoneSummaries: readonly RuntimeReadinessDashboardMilestoneSummaryViewModel[];
+  readonly milestoneSummary: string;
   readonly boundary: RuntimeReadinessDashboardBoundaryViewModel;
   readonly gates: readonly RuntimeReadinessDashboardGateViewModel[];
   readonly failClosedStates: readonly RuntimeReadinessDashboardFailClosedStateViewModel[];
@@ -180,6 +283,7 @@ export function createRuntimeReadinessDashboardViewModel(
   const gates = runtimeReadinessDashboardCapabilities.map((capability) =>
     createGateViewModel(sourceModel.gates[capability]),
   );
+  const milestoneSummaries = gates.map((gate) => gate.milestoneSummary);
   const canAcceptFutureWork =
     sourceModel.canAcceptFutureWork === true &&
     gates.every((gate) => gate.canAcceptFutureWork);
@@ -198,6 +302,9 @@ export function createRuntimeReadinessDashboardViewModel(
     pausedGateCount: countGates(gates, "paused"),
     revokedGateCount: countGates(gates, "revoked"),
     readyGateCount: countGates(gates, "ready"),
+    milestoneStageCounts: createMilestoneStageCounts(milestoneSummaries),
+    milestoneSummaries,
+    milestoneSummary: createMilestoneDashboardSummary(milestoneSummaries),
     boundary: createBoundaryViewModel(sourceModel.runtimeApiBoundary),
     gates,
     failClosedStates: stopReasons.map((reason) =>
@@ -205,7 +312,7 @@ export function createRuntimeReadinessDashboardViewModel(
     ),
     summary: canAcceptFutureWork
       ? "All runtime readiness gates can accept future work within documented provider-neutral controls."
-      : "Runtime readiness is blocked by default until every gate satisfies missing requirements, visible controls, policy, audit, and retention obligations.",
+      : "Runtime readiness is blocked by default until every gate satisfies missing requirements, visible controls, policy, audit, retention obligations, and readiness milestones.",
     sourceSummary: sourceModel.summary,
   };
 }
@@ -360,6 +467,7 @@ export function renderRuntimeReadinessDashboardHtml(
 
     .overview,
     .boundary,
+    .milestone-map,
     .fail-closed,
     .gate-list {
       display: grid;
@@ -595,7 +703,27 @@ export function renderRuntimeReadinessDashboardHtml(
         ["blocked gates", String(model.blockedGateCount)],
         ["paused gates", String(model.pausedGateCount)],
         ["revoked gates", String(model.revokedGateCount)],
+        ["current milestone stages", summarizeMilestoneStageCounts(model.milestoneStageCounts)],
+        ["next milestone summary", model.milestoneSummary],
       ])}
+    </section>
+
+    <section class="milestone-map" aria-label="Readiness milestone map">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Readiness milestone map</h2>
+          <div class="badge-row">
+            ${badge("roadmap contract only", "review")}
+            ${badge("integration not ready", "blocked")}
+          </div>
+        </div>
+        <div class="panel-body">
+          <p class="summary">${escapeHtml(model.milestoneSummary)} These milestones answer when real work could be considered and what must be satisfied first; they do not connect runtime capabilities.</p>
+          <div class="requirement-grid">
+            ${model.milestoneSummaries.map(renderMilestoneSummaryCard).join("")}
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="boundary" aria-label="Runtime boundary">
@@ -666,12 +794,14 @@ function createGateViewModel(
     stage: requirement.stage,
     summary: requirement.summary,
   }));
+  const milestoneSummary = createMilestoneSummaryViewModel(gate.milestoneSummary);
   const blockReasons = resolveBlockReasons(gate, missingRequirements);
   const canAcceptFutureWork =
     gate.readinessStatus === "ready" &&
     gate.canAcceptFutureWork === true &&
     blockReasons.length === 0 &&
-    missingRequirements.length === 0;
+    missingRequirements.length === 0 &&
+    milestoneSummary.integrationReady;
 
   return {
     kind: "runtime_readiness_dashboard_gate",
@@ -693,9 +823,61 @@ function createGateViewModel(
     retentionRequirements: gate.retentionRequirements.map((requirement) =>
       createRequirementViewModel(requirement, "retention", "retention"),
     ),
+    milestoneSummary,
     summary: canAcceptFutureWork
       ? gate.summary
       : `${gate.summary} Future work remains unavailable through the dashboard until the runtime owner satisfies and documents this gate.`,
+  };
+}
+
+function createMilestoneSummaryViewModel(
+  milestoneSummary: RuntimeReadinessDashboardSourceMilestoneSummary,
+): RuntimeReadinessDashboardMilestoneSummaryViewModel {
+  return {
+    kind: "runtime_readiness_dashboard_milestone_summary",
+    capability: milestoneSummary.capability,
+    currentStage: milestoneSummary.currentStage,
+    nextStage: milestoneSummary.nextStage,
+    integrationReady: milestoneSummary.integrationReady,
+    allCriticalConditionsSatisfied:
+      milestoneSummary.allCriticalConditionsSatisfied,
+    missingCriticalConditionCount:
+      milestoneSummary.missingCriticalConditionCount,
+    nextMissingCriticalConditions:
+      milestoneSummary.nextMissingCriticalConditions.map(
+        createMilestoneConditionViewModel,
+      ),
+    stages: milestoneSummary.stages.map(createMilestoneStageViewModel),
+    summary: milestoneSummary.summary,
+  };
+}
+
+function createMilestoneStageViewModel(
+  stage: RuntimeReadinessDashboardSourceMilestoneStatus,
+): RuntimeReadinessDashboardMilestoneStageViewModel {
+  return {
+    stage: stage.stage,
+    label: stage.label,
+    entrySummary: stage.entrySummary,
+    complete: stage.complete,
+    criticalConditionCount: stage.criticalConditionCount,
+    satisfiedCriticalConditionCount: stage.satisfiedCriticalConditionCount,
+    missingCriticalConditionCount: stage.missingCriticalConditionCount,
+    conditions: stage.conditions.map(createMilestoneConditionViewModel),
+    missingCriticalConditions:
+      stage.missingCriticalConditions.map(createMilestoneConditionViewModel),
+  };
+}
+
+function createMilestoneConditionViewModel(
+  condition: RuntimeReadinessDashboardSourceMilestoneCondition,
+): RuntimeReadinessDashboardMilestoneConditionViewModel {
+  return {
+    id: condition.id,
+    category: condition.category,
+    summary: condition.summary,
+    critical: condition.critical,
+    satisfied: condition.satisfied,
   };
 }
 
@@ -773,8 +955,44 @@ function resolveBlockReasons(
   if (missingRequirements.length > 0) {
     reasons.push("requirements_missing");
   }
+  if (!gate.milestoneSummary.allCriticalConditionsSatisfied) {
+    reasons.push("milestone_incomplete");
+  }
 
   return [...new Set(reasons)];
+}
+
+function createMilestoneStageCounts(
+  milestoneSummaries: readonly RuntimeReadinessDashboardMilestoneSummaryViewModel[],
+): Readonly<Record<RuntimeReadinessDashboardMilestoneStage, number>> {
+  const counts = Object.fromEntries(
+    runtimeReadinessDashboardMilestoneStages.map((stage) => [stage, 0]),
+  ) as Record<RuntimeReadinessDashboardMilestoneStage, number>;
+
+  for (const milestoneSummary of milestoneSummaries) {
+    counts[milestoneSummary.currentStage] += 1;
+  }
+
+  return counts;
+}
+
+function createMilestoneDashboardSummary(
+  milestoneSummaries: readonly RuntimeReadinessDashboardMilestoneSummaryViewModel[],
+): string {
+  const missingCriticalConditionCount = milestoneSummaries.reduce(
+    (count, milestoneSummary) =>
+      count + milestoneSummary.missingCriticalConditionCount,
+    0,
+  );
+  const incompleteCapabilityCount = milestoneSummaries.filter(
+    (milestoneSummary) => !milestoneSummary.integrationReady,
+  ).length;
+
+  if (missingCriticalConditionCount === 0) {
+    return "Every readiness milestone condition is marked satisfied; the runtime gate still remains a separate policy-controlled readiness decision.";
+  }
+
+  return `${incompleteCapabilityCount} capability milestone map(s) are incomplete with ${missingCriticalConditionCount} critical condition(s) missing before integration readiness.`;
 }
 
 function stopReasonToReadinessStatus(
@@ -817,8 +1035,16 @@ function renderGate(gate: RuntimeReadinessDashboardGateViewModel): string {
         ["readinessStatus", gate.readinessStatus],
         ["canAcceptFutureWork", String(gate.canAcceptFutureWork)],
         ["block reasons", joinOrNone(gate.blockReasons)],
+        ["current milestone", gate.milestoneSummary.currentStage],
+        ["next milestone", gate.milestoneSummary.nextStage ?? "none"],
+        [
+          "missing milestone conditions",
+          String(gate.milestoneSummary.missingCriticalConditionCount),
+        ],
       ])}
       <div class="requirement-grid">
+        ${renderMilestoneGroup("milestone stages", gate.milestoneSummary.stages)}
+        ${renderMilestoneConditionGroup("next missing milestone conditions", gate.milestoneSummary.nextMissingCriticalConditions)}
         ${renderRequirementGroup("missing requirements", gate.missingRequirements)}
         ${renderRequirementGroup("visible controls", gate.visibleControls)}
         ${renderRequirementGroup("policy requirements", gate.policyRequirements)}
@@ -839,6 +1065,84 @@ function renderRequirementGroup(
       ${requirements.map(renderRequirement).join("")}
     </ul>
   </section>`;
+}
+
+function renderMilestoneSummaryCard(
+  milestoneSummary: RuntimeReadinessDashboardMilestoneSummaryViewModel,
+): string {
+  return `<section class="requirement-group" aria-label="${escapeHtml(milestoneSummary.capability)} milestone summary">
+    <h3>${escapeHtml(milestoneSummary.capability)}</h3>
+    ${kv([
+      ["current milestone", milestoneSummary.currentStage],
+      ["next milestone", milestoneSummary.nextStage ?? "none"],
+      ["integration ready", String(milestoneSummary.integrationReady)],
+      [
+        "missing critical conditions",
+        String(milestoneSummary.missingCriticalConditionCount),
+      ],
+    ])}
+    <p class="summary">${escapeHtml(milestoneSummary.summary)}</p>
+    ${renderMilestoneConditionGroup("next missing conditions", milestoneSummary.nextMissingCriticalConditions)}
+  </section>`;
+}
+
+function renderMilestoneGroup(
+  title: string,
+  stages: readonly RuntimeReadinessDashboardMilestoneStageViewModel[],
+): string {
+  return `<section class="requirement-group" aria-label="${escapeHtml(title)}">
+    <h3>${escapeHtml(title)}</h3>
+    <ul class="requirement-list">
+      ${stages.map(renderMilestoneStage).join("")}
+    </ul>
+  </section>`;
+}
+
+function renderMilestoneStage(
+  stage: RuntimeReadinessDashboardMilestoneStageViewModel,
+): string {
+  return `<li>
+    <div class="requirement-meta">
+      ${badge(stage.stage, stage.complete ? "safe" : "review")}
+      ${badge(stage.complete ? "complete" : "incomplete", stage.complete ? "safe" : "blocked")}
+    </div>
+    <div class="requirement-id">${escapeHtml(stage.label)}</div>
+    <p>${escapeHtml(stage.entrySummary)}</p>
+    ${kv([
+      ["critical conditions", String(stage.criticalConditionCount)],
+      ["satisfied", String(stage.satisfiedCriticalConditionCount)],
+      ["missing", String(stage.missingCriticalConditionCount)],
+    ])}
+  </li>`;
+}
+
+function renderMilestoneConditionGroup(
+  title: string,
+  conditions: readonly RuntimeReadinessDashboardMilestoneConditionViewModel[],
+): string {
+  return `<section class="requirement-group" aria-label="${escapeHtml(title)}">
+    <h3>${escapeHtml(title)}</h3>
+    <ul class="requirement-list">
+      ${
+        conditions.length > 0
+          ? conditions.map(renderMilestoneCondition).join("")
+          : `<li><p>No missing critical milestone conditions.</p></li>`
+      }
+    </ul>
+  </section>`;
+}
+
+function renderMilestoneCondition(
+  condition: RuntimeReadinessDashboardMilestoneConditionViewModel,
+): string {
+  return `<li>
+    <div class="requirement-meta">
+      ${badge(formatLabel(condition.category), "neutral")}
+      ${badge(condition.satisfied ? "satisfied" : "missing", condition.satisfied ? "safe" : "blocked")}
+    </div>
+    <div class="requirement-id">${escapeHtml(condition.id)}</div>
+    <p>${escapeHtml(condition.summary)}</p>
+  </li>`;
 }
 
 function renderRequirement(
@@ -913,6 +1217,14 @@ function joinOrNone(items: readonly string[]): string {
 
 function formatLabel(value: string): string {
   return value.replaceAll("_", " ");
+}
+
+function summarizeMilestoneStageCounts(
+  counts: Readonly<Record<RuntimeReadinessDashboardMilestoneStage, number>>,
+): string {
+  return runtimeReadinessDashboardMilestoneStages
+    .map((stage) => `${stage}: ${counts[stage]}`)
+    .join(", ");
 }
 
 function escapeHtml(value: string): string {
