@@ -36,6 +36,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/actions
 
+  adapters/model-api:
+    dependencies:
+      '@vigilith/model-provider':
+        specifier: workspace:*
+        version: link:../../packages/model-provider
+
   adapters/node-red:
     dependencies:
       '@vigilith/actions':

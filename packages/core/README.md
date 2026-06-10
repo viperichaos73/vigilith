@@ -86,6 +86,15 @@ Pause and revoke transitions are explicit: `stopRuntimeReadinessGate` and
 contracts. They do not connect Tauri, Electron, operating-system APIs, sensor
 APIs, model providers, adapters, stores, or executors.
 
+The `model_invocation` gate describes when a future model API adapter could be
+reviewed; it is not a provider integration. Current model-provider work is
+API-ready contract work only. A future real adapter still needs an explicit
+permission grant, policy evaluation immediately before invocation, redaction
+before the provider boundary, opaque credential reference flow, confirmation
+receipt when required, minimized audit, enforced retention, failure-path
+tests, and third-party license audit before it can leave the disabled/mock
+boundary.
+
 ## Credential Boundary
 
 `SecretReference`, `CredentialBoundary`, `SecretAccessRequest`, and
@@ -105,6 +114,11 @@ audit metadata is present and redacted. Missing, revoked, expired, future,
 mismatched, malformed, or bypass-shaped inputs are blocked. Every decision,
 including allowed decisions, reports `rawSecretIncluded: false` and
 `secretMaterialReturned: false`.
+
+This means current model API contracts cannot obtain an API key through core.
+They can reference the existence of a future opaque credential flow only; they
+cannot read, store, return, log, transmit, or inject secret material into a
+provider SDK, network request, prompt, model output, or action.
 
 ## Data And Retention
 

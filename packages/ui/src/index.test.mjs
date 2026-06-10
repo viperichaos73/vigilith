@@ -95,6 +95,27 @@ const forbiddenStaticHtmlApis = [
   ["indexedDB", /\bindexedDB\b/i],
   ["serviceWorker", /\bserviceWorker\b/i],
 ];
+const forbiddenModelApiCapabilityStrings = [
+  [
+    "provider env key",
+    /\b[A-Z0-9_]*(?:OPENAI|ANTHROPIC|GEMINI|MISTRAL|COHERE|GROQ|DEEPSEEK)[A-Z0-9_]*KEY\b/,
+  ],
+  ["generic model env key", /\bMODEL_API_KEY\b/],
+  ["env read", /\bprocess\s*\.\s*env\b|\bimport\.meta\s*\.\s*env\b|\bgetenv\b/i],
+  ["authorization header", /\bAuthorization\b|\bBearer\s+[A-Za-z0-9._-]+/i],
+  [
+    "model SDK package",
+    /@(?:openai|anthropic|google\/generative-ai)\b|\b(?:openai|anthropic|gemini|mistral|cohere)\b/i,
+  ],
+  [
+    "model SDK call",
+    /\b(?:chat\.completions|responses)\.create\b|\b(?:invokeModel|generateContent|createCompletion|createChatCompletion)\b/i,
+  ],
+  [
+    "model SDK client",
+    /\bnew\s+(?:OpenAI|Anthropic|GoogleGenerativeAI)\b/i,
+  ],
+];
 
 test("mock UI state keeps real sensors unrequested", () => {
   const sensitiveCapabilities = ["screen-capture", "microphone", "camera"];
@@ -358,13 +379,31 @@ test("mock model invocation previews cover audit states without invoking models"
 
   assert.deepEqual(
     previews.map((preview) => preview.status),
-    ["unavailable", "mock-only", "awaiting_policy", "blocked"],
+    ["disabled", "unavailable", "mock-only", "awaiting_policy", "blocked"],
   );
 
   for (const preview of previews) {
     assert.ok(preview.providerId.length > 0, preview.id);
     assert.ok(preview.summary.length > 0, preview.id);
     assert.ok(preview.relatedIds.length > 0, preview.id);
+    assert.ok(
+      ["disabled", "unavailable"].includes(preview.apiBoundary.adapterStatus),
+      preview.id,
+    );
+    assert.equal(preview.apiBoundary.readinessStatus, preview.status, preview.id);
+    assert.equal(
+      preview.apiBoundary.credentialBoundary,
+      "opaque-reference-only",
+      preview.id,
+    );
+    assert.equal(preview.apiBoundary.apiKeyRead, false, preview.id);
+    assert.equal(preview.apiBoundary.networkAvailable, false, preview.id);
+    assert.equal(
+      preview.apiBoundary.policyRequiredBeforeInvoke,
+      true,
+      preview.id,
+    );
+    assert.equal(preview.apiBoundary.realAdapterAvailable, false, preview.id);
     assert.equal(preview.redactionStatus, "redacted_metadata_only", preview.id);
     assert.equal(preview.rawPromptIncluded, false, preview.id);
     assert.equal(preview.fullContextIncluded, false, preview.id);
@@ -898,7 +937,12 @@ test("agent kernel inspector renderer shows only synthetic dry-run chain", () =>
     "no adapter",
     "no model",
     "no execution",
-    "mock-only/unavailable",
+    "model API disabled/unavailable/awaiting policy/blocked/mock-only",
+    "API adapter unavailable/disabled",
+    "credential boundary opaque-reference-only",
+    "no API key read",
+    "no network",
+    "policy required before invoke",
     "no model invocation",
     "redacted metadata only",
     "rawPromptIncluded: false",
@@ -923,6 +967,7 @@ test("agent kernel inspector renderer shows only synthetic dry-run chain", () =>
   }
 
   for (const status of [
+    "disabled",
     "unavailable",
     "mock-only",
     "awaiting policy",
@@ -934,6 +979,7 @@ test("agent kernel inspector renderer shows only synthetic dry-run chain", () =>
   assertAgentKernelInspectorSafetyCopy(html);
   assertNoScript(html);
   assertNoStaticHtmlApiBoundary(html);
+  assertNoModelApiCapabilityStrings(html);
 });
 
 test("runtime readiness dashboard view model defaults every gate closed", () => {
@@ -1095,6 +1141,7 @@ test("checked-in local agent kernel inspector HTML stays inert and explicit", as
   assertNoScript(html);
   assertAgentKernelInspectorSafetyCopy(html);
   assertNoStaticHtmlApiBoundary(html);
+  assertNoModelApiCapabilityStrings(html);
 });
 
 test("checked-in local readiness dashboard HTML stays inert and explicit", async () => {
@@ -1494,6 +1541,12 @@ function assertNoScript(html) {
 function assertNoStaticHtmlApiBoundary(html) {
   for (const [apiName, pattern] of forbiddenStaticHtmlApis) {
     assert.doesNotMatch(html, pattern, apiName);
+  }
+}
+
+function assertNoModelApiCapabilityStrings(html) {
+  for (const [label, pattern] of forbiddenModelApiCapabilityStrings) {
+    assert.doesNotMatch(html, pattern, label);
   }
 }
 

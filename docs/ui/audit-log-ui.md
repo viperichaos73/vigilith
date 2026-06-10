@@ -89,7 +89,9 @@ The UI may show a framework-neutral model invocation preview for audit and
 readiness review, but the preview is not a provider call and is not evidence
 that a model ran. It may display `unavailable`, `mock-only`,
 `awaiting_policy`, and `blocked` rows so reviewers can see how future model
-work would be audited before any live integration exists.
+work would be audited before any live integration exists. Current rows
+represent API-ready disabled/noop/mock contracts only, not support for
+OpenAI, Anthropic, Hermes, OpenClaw, or any other real provider.
 
 Every model invocation preview row must include:
 
@@ -111,6 +113,15 @@ confirmation receipt, action record, adapter call, executor call, external
 transmission, persistent store, or performed effects. Any future real model
 request must still be evaluated by policy immediately before invocation and
 must use the provider-neutral redaction and retention contracts.
+
+The preview must also make the disabled adapter boundary visible when model
+API readiness is shown: no API key read, no `process.env` read, no network
+call, no model call, no prompt/output persistence, and no action execution.
+Any future row representing a real provider must show the active permission
+grant, current policy-before-invoke decision, redaction status, opaque
+credential reference status, confirmation receipt when required, audit status,
+retention status, and failure-test coverage expected by the security
+readiness checklist.
 
 Approval, revoke, and pause trace events are still intent records. Approval
 events must show `approvalDoesNotExecute: true`, `wouldExecuteAction: false`,

@@ -116,9 +116,27 @@ test("synthetic agent-kernel runner derives the inspector model contract without
 
   assert.deepEqual(
     model.modelInvocationPreviews.map((preview) => preview.status),
-    ["unavailable", "mock-only", "awaiting_policy", "blocked"],
+    ["disabled", "unavailable", "mock-only", "awaiting_policy", "blocked"],
   );
   for (const preview of model.modelInvocationPreviews) {
+    assert.ok(
+      ["disabled", "unavailable"].includes(preview.apiBoundary.adapterStatus),
+      preview.id,
+    );
+    assert.equal(preview.apiBoundary.readinessStatus, preview.status, preview.id);
+    assert.equal(
+      preview.apiBoundary.credentialBoundary,
+      "opaque-reference-only",
+      preview.id,
+    );
+    assert.equal(preview.apiBoundary.apiKeyRead, false, preview.id);
+    assert.equal(preview.apiBoundary.networkAvailable, false, preview.id);
+    assert.equal(
+      preview.apiBoundary.policyRequiredBeforeInvoke,
+      true,
+      preview.id,
+    );
+    assert.equal(preview.apiBoundary.realAdapterAvailable, false, preview.id);
     assert.equal(preview.rawPromptIncluded, false, preview.id);
     assert.equal(preview.fullContextIncluded, false, preview.id);
     assert.equal(preview.modelInvocationPerformed, false, preview.id);

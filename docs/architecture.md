@@ -79,6 +79,20 @@ The current planner, capability, task-graph, and audit packages form a
 Vigilith-native agent-kernel contract. They are not a Hermes/OpenClaw
 integration, do not invoke a real model, and do not execute actions.
 
+The current model-provider boundary is API-ready but disabled. It can validate
+redacted metadata and exercise noop/mock responses, but it does not read API
+keys, read `process.env`, call provider SDKs, assemble prompts, send network
+traffic, invoke models, persist prompts or outputs, or turn model output into
+actions. OpenAI, Anthropic, Hermes, OpenClaw, and similar systems are future
+adapter targets only; no current package claims support for them.
+
+A future real model adapter must be composed outside core, in `adapters/` or
+`services/`, and must satisfy the model invocation gate before it can run:
+explicit permission grant, policy evaluation immediately before invoke,
+redaction before the provider boundary, opaque credential reference only,
+confirmation receipt when required, minimized audit, enforced retention,
+failure-path tests, and third-party license audit.
+
 ## Boundaries
 
 - `packages/core` contains shared provider-neutral contracts.
@@ -96,11 +110,12 @@ integration, do not invoke a real model, and do not execute actions.
 - `packages/task-graph-runtime` turns planner output into auditable dry-run
   task graphs, validates declared capabilities and planner policy metadata, and
   keeps every node unexecuted with zero performed effects.
-- `packages/model-provider` defines provider-neutral model request/response
-  contracts, future adapter manifests, mock-only adapter evaluation, redaction
-  and policy metadata, and noop/mock providers. It rejects raw prompts, full
-  context, secrets, tokens, credentials, and unredacted input, and every
-  response reports `modelInvocationPerformed: false`, `externalIo: false`, and
+- `packages/model-provider` defines API-ready, provider-neutral model
+  request/response contracts, future adapter manifests, mock-only adapter
+  evaluation, redaction and policy metadata, and disabled/noop/mock providers.
+  It rejects raw prompts, full context, secrets, tokens, credentials, and
+  unredacted input, and every current response reports
+  `modelInvocationPerformed: false`, `externalIo: false`, and
   `networkCalled: false`.
 - `packages/policy-engine` is the mandatory authorization boundary.
 - `packages/memory` stores and retrieves scoped, retention-aware memories and
@@ -209,15 +224,15 @@ integrations implement contracts exposed by provider-neutral packages.
 Implemented today: provider-neutral contracts, deterministic mocks, policy
 evaluation, confirmation request/receipt checks, planner drafts, fail-closed
 capability manifest lookup, dry-run task-graph planning and dependency gating,
-metadata-only noop/mock model provider contracts, dry-run action routing,
-runtime audit traces, synthetic UI/audit models, reusable synthetic e2e and
-agent-kernel runners, a generated local synthetic dev UI fixture, a local
-interactive dev UI shell, a static agent-kernel inspector fixture, a scenario
-browser model, a desktop placeholder shell, a desktop kernel preview shell
-contract, explicit desktop runtime boundary contracts, runtime readiness gates
-and milestone maps for real sensing, model invocation, adapter I/O,
-persistent memory, and action execution, mock-only adapter manifests, and
-synthetic examples.
+API-ready metadata-only disabled/noop/mock model provider contracts, dry-run
+action routing, runtime audit traces, synthetic UI/audit models, reusable
+synthetic e2e and agent-kernel runners, a generated local synthetic dev UI
+fixture, a local interactive dev UI shell, a static agent-kernel inspector
+fixture, a scenario browser model, a desktop placeholder shell, a desktop
+kernel preview shell contract, explicit desktop runtime boundary contracts,
+runtime readiness gates and milestone maps for real sensing, model invocation,
+adapter I/O, persistent memory, and action execution, mock-only adapter
+manifests, and synthetic examples.
 
 Not implemented today: real observation, account connection, storage of
 sensitive context, real model invocation, external I/O, production desktop

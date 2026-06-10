@@ -1,0 +1,14 @@
+{
+  "name": "@vigilith/adapter-model-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Disabled model API adapter boundary shell",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@vigilith/model-provider": "workspace:*"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

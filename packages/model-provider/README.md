@@ -1,7 +1,11 @@
 # @vigilith/model-provider
 
-Provider-neutral model provider contracts for synthetic and mock-only Vigilith
-flows.
+Provider-neutral, API-ready model provider contracts for synthetic and
+mock-only Vigilith flows.
+
+This package is ready to describe the shape of a future model API boundary. It
+is not a live API integration and does not support any real hosted model,
+local model, SDK, or third-party runtime today.
 
 This package defines:
 
@@ -17,7 +21,31 @@ This package defines:
   policy metadata helpers
 
 It does not call a real model, connect to a provider, read credentials, inspect
-ambient context, transmit data, persist input, or execute actions.
+ambient context, transmit data, persist input/output, or execute actions.
+
+## Model API Disabled Adapter
+
+The current adapter boundary is deliberately disabled. It exists so tests and
+future integration planning can exercise the contract without crossing into
+live credentials, provider SDKs, network traffic, prompt assembly, retention,
+or execution.
+
+Current guarantees:
+
+- No API key is read, requested, stored, resolved, or passed to a client.
+- `process.env` is not read.
+- Local files, OS keychains, secret stores, logs, memory raw content, model
+  prompts, and ambient context are not read for credentials.
+- No network request, provider SDK call, HTTP call, embedding call, prompt
+  assembly, inference call, streaming call, or model invocation occurs.
+- No prompt, full context, model output, provider response payload, credential,
+  token, or token balance is persisted.
+- No model output can authorize, route, or execute an action.
+
+`NoopModelProvider` and `MockModelProvider` are the only current provider
+implementations. `ModelProviderAdapterManifest` and
+`ModelProviderAdapterEvaluation` are metadata-only future-adapter contracts,
+not connected provider clients.
 
 ## Request Contract
 
@@ -138,3 +166,43 @@ credential storage, prompt assembly, embedding calls, or real invocation path.
 Real provider code must live in `adapters/` or `services/`, must route through
 the policy engine immediately before any invocation, and must satisfy the real
 model provider entry conditions in `docs/security-readiness.md` before use.
+
+## Real Provider Unlock Conditions
+
+A real provider adapter remains blocked until all of these are implemented,
+tested, and documented:
+
+- Explicit permission grant covering model destination, purpose, scope,
+  sensitivity ceiling, data boundary, allowed destinations, retention, expiry,
+  and revocation.
+- Policy evaluation immediately before every invocation attempt; stale
+  decisions, paused grants, revoked grants, expired grants, and bypass-shaped
+  metadata must fail closed.
+- Redaction pipeline that rejects raw prompts, full context, messages, screen
+  content, audio, video, credentials, access tokens, token balances, secrets,
+  and unredacted sensitive data before a provider boundary.
+- Opaque credential reference flow only. The adapter may receive a reference
+  approved by the credential boundary, never raw secret material from this
+  package, `process.env`, files, logs, memory, prompts, or ambient context.
+- Fresh confirmation receipt when policy requires confirmation for external,
+  retained, highly sensitive, credential-adjacent, privacy-sensitive,
+  cross-boundary, provider-state-changing, or otherwise protected use.
+- Minimized audit records for request id, provider id, purpose, scope, grant
+  ids, policy outcome, confirmation receipt id when applicable, sensitivity,
+  data boundary, retention, redaction status, invocation status, failure
+  category, retry state, and retention cleanup without raw payloads.
+- Enforced retention for prompts, derived summaries, outputs, provider
+  responses, logs, retries, audit records, and cleanup.
+- Failure-path tests for missing grants, policy bypass attempts, unredacted
+  input, raw prompt rejection, full-context rejection, token and credential
+  rejection, denied external boundary, stale confirmation receipt, provider
+  errors, timeouts, paused/revoked providers, malformed output, output
+  redaction, log redaction, retention cleanup, refusal to store full prompts,
+  and proof that disabled/noop/mock providers never perform real invocation.
+- Third-party license audit for any SDK, protocol, provider documentation,
+  copied schema, fixture, prompt, asset, or implementation portion before use.
+
+OpenAI, Anthropic, Hermes, OpenClaw, and similar systems are future adapter
+targets only. This package does not claim support for them and does not
+include their SDKs, endpoint definitions, prompts, schemas, assets, or runtime
+code.

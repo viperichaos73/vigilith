@@ -196,13 +196,14 @@ before any downstream execution path.
 
 ## Model Provider Contracts
 
-`@vigilith/model-provider` defines provider-neutral model request and response
-metadata only. A request must carry purpose, scope, sensitivity, data boundary,
-retention, permission references, `policyEvaluationRequired: true`, policy
-metadata with bypass forbidden, redaction metadata, and a minimized input
-summary. Raw prompts, full context, messages, screen content, audio, video,
-credentials, secrets, tokens, token balances, and unredacted sensitive input
-are rejected by the request normalizer and by the noop/mock providers.
+`@vigilith/model-provider` defines API-ready provider-neutral model request
+and response metadata only. A request must carry purpose, scope, sensitivity,
+data boundary, retention, permission references,
+`policyEvaluationRequired: true`, policy metadata with bypass forbidden,
+redaction metadata, and a minimized input summary. Raw prompts, full context,
+messages, screen content, audio, video, credentials, secrets, tokens, token
+balances, and unredacted sensitive input are rejected by the request
+normalizer and by the disabled/noop/mock providers.
 
 The package also exposes a metadata-only pipeline helper for converting a
 minimized redacted context summary plus current permission grants and a policy
@@ -219,6 +220,13 @@ summary counts only. Both providers set `modelInvocationPerformed: false`,
 prompt/full-context/credential/bearer material, and do not authorize action
 execution.
 
+The current model adapter boundary is disabled. It does not read API keys,
+read `process.env`, read files, connect OS keychains, call secret stores, call
+provider SDKs, send network traffic, assemble prompts, invoke models, persist
+prompts or outputs, or execute actions. It does not support OpenAI, Anthropic,
+Hermes, OpenClaw, or any other real provider today; those names can only be
+future adapter targets after security readiness and license review.
+
 The package also defines future adapter-boundary manifests with provider
 states `unavailable`, `mock_only`, `policy_required`, `blocked`, `paused`, and
 `revoked`. These manifests are metadata only. They must require policy and
@@ -228,7 +236,11 @@ credential material, and no bearer material. The mock-only evaluator accepts
 only redacted requests with an allowed policy outcome, matching data boundary,
 and retention within the manifest boundary; every other state or malformed
 input fails closed. Real model provider adapters must live outside
-provider-neutral core packages and satisfy
+provider-neutral core packages and remain blocked until they have an explicit
+permission grant, policy evaluation immediately before invoke, redaction before
+the provider boundary, opaque credential references, confirmation receipts
+when required, minimized audit, enforced retention, failure-path tests, and
+third-party license audit. They must satisfy
 [security-readiness.md](security-readiness.md) before any invocation path is
 added.
 

@@ -53,10 +53,28 @@ export type PolicyAuditOutcome = Extract<
 >;
 
 export type ModelInvocationPreviewStatus =
+  | "disabled"
   | "unavailable"
   | "mock-only"
   | "awaiting_policy"
   | "blocked";
+
+export type ModelInvocationPreviewAdapterStatus =
+  | "unavailable"
+  | "disabled";
+
+export type ModelInvocationPreviewCredentialBoundary =
+  "opaque-reference-only";
+
+export interface ModelInvocationPreviewApiBoundaryModel {
+  readonly adapterStatus: ModelInvocationPreviewAdapterStatus;
+  readonly readinessStatus: ModelInvocationPreviewStatus;
+  readonly credentialBoundary: ModelInvocationPreviewCredentialBoundary;
+  readonly apiKeyRead: false;
+  readonly networkAvailable: false;
+  readonly policyRequiredBeforeInvoke: true;
+  readonly realAdapterAvailable: false;
+}
 
 export type ModelInvocationPreviewPolicyOutcome =
   | PolicyOutcome
@@ -79,6 +97,7 @@ export interface ModelInvocationPreviewAuditModel {
   readonly id: string;
   readonly providerId: string;
   readonly status: ModelInvocationPreviewStatus;
+  readonly apiBoundary: ModelInvocationPreviewApiBoundaryModel;
   readonly policyOutcome: ModelInvocationPreviewPolicyOutcome;
   readonly policyDecisionId?: string;
   readonly redactionStatus: ModelInvocationPreviewRedactionStatus;

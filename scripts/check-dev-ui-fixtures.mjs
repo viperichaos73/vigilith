@@ -170,7 +170,12 @@ function validateAgentKernelInspectorFixture(html, fixturePath) {
     "Planner draft",
     "Capability lookup",
     "Model invocation preview",
-    "mock-only/unavailable",
+    "model API disabled/unavailable/awaiting policy/blocked/mock-only",
+    "API adapter unavailable/disabled",
+    "credential boundary opaque-reference-only",
+    "no API key read",
+    "no network",
+    "policy required before invoke",
     "no model invocation",
     "redacted metadata only",
     "Task graph nodes",
@@ -189,6 +194,7 @@ function validateAgentKernelInspectorFixture(html, fixturePath) {
   }
 
   for (const text of [
+    "disabled",
     "unavailable",
     "mock-only",
     "awaiting policy",
@@ -254,6 +260,7 @@ function validateCheckedInPreviewFixture(html, fixturePath) {
 
 function assertPreviewSafetyRegressionBoundary(html, fixturePath) {
   assertNoForbiddenPreviewApiPatterns(html, fixturePath);
+  assertNoForbiddenModelApiCapabilityStrings(html, fixturePath);
   assertRequiredSafetyCopy(html, fixturePath);
 }
 
@@ -352,6 +359,35 @@ function assertNoPattern(html, pattern, fixturePath, label) {
     throw new Error(
       `${fixturePath} contains forbidden ${label}. The checked-in dev UI fixtures must remain local-only.`,
     );
+  }
+}
+
+function assertNoForbiddenModelApiCapabilityStrings(html, fixturePath) {
+  for (const [pattern, label] of [
+    [
+      /\b[A-Z0-9_]*(?:OPENAI|ANTHROPIC|GEMINI|MISTRAL|COHERE|GROQ|DEEPSEEK)[A-Z0-9_]*KEY\b/,
+      "provider model API key name",
+    ],
+    [/\bMODEL_API_KEY\b/, "generic model API key name"],
+    [
+      /\bprocess\s*\.\s*env\b|\bimport\.meta\s*\.\s*env\b|\bgetenv\b/i,
+      "environment variable read",
+    ],
+    [/\bAuthorization\b|\bBearer\s+[A-Za-z0-9._-]+/i, "authorization token"],
+    [
+      /@(?:openai|anthropic|google\/generative-ai)\b|\b(?:openai|anthropic|gemini|mistral|cohere)\b/i,
+      "model SDK package or provider client",
+    ],
+    [
+      /\b(?:chat\.completions|responses)\.create\b|\b(?:invokeModel|generateContent|createCompletion|createChatCompletion)\b/i,
+      "model SDK invocation",
+    ],
+    [
+      /\bnew\s+(?:OpenAI|Anthropic|GoogleGenerativeAI)\b/i,
+      "model SDK client construction",
+    ],
+  ]) {
+    assertNoPattern(html, pattern, fixturePath, label);
   }
 }
 

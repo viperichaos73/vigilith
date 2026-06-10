@@ -194,21 +194,42 @@ assembly, inference API request, provider-hosted tool call, embedding request,
 or model output processing path that uses real user data or can transmit data
 outside the current local synthetic fixture.
 
-Current implementation status: `@vigilith/model-provider` defines
-provider-neutral metadata contracts and noop/mock implementations only. Its
-providers validate redacted metadata, reject raw prompts/full context/secret
-or token-like fields, return deterministic synthetic output, and always set
+Current implementation status: `@vigilith/model-provider` defines API-ready
+provider-neutral metadata contracts and disabled/noop/mock implementations
+only. It can represent redacted request metadata and deterministic synthetic
+responses for tests, but it is not a real API integration. Its providers
+validate redacted metadata, reject raw prompts/full context/secret or
+token-like fields, return deterministic synthetic output, and always set
 `modelInvocationPerformed: false`, `externalIo: false`, and
 `networkCalled: false`. The package also defines a future adapter manifest and
 mock-only evaluator with provider states `unavailable`, `mock_only`,
 `policy_required`, `blocked`, `paused`, and `revoked`; these are metadata
 states only and do not connect a provider.
 
+The current model API disabled adapter boundary has these hard limits:
+
+- It does not read, request, store, resolve, or pass through API keys.
+- It does not read `process.env`.
+- It does not read local files, OS keychains, secret stores, logs, memory raw
+  content, model prompts, or ambient context for credentials.
+- It does not perform network requests, provider SDK calls, HTTP calls,
+  embedding calls, prompt assembly, inference calls, streaming calls, or model
+  invocations.
+- It does not persist prompts, full context, model outputs, provider response
+  payloads, credentials, tokens, or token balances.
+- It does not authorize, route, or execute actions from model output.
+- It does not support OpenAI, Anthropic, Hermes, OpenClaw, or any other real
+  provider today. Those names may be future adapter targets only after the
+  security and license gates below are satisfied.
+
 Entry conditions:
 
 - Provider-specific model code, endpoints, SDKs, credentials, rate limits, and
   prompt-format details stay in `adapters/` or `services`. Provider-neutral
   packages may define only metadata contracts.
+- The user has granted an explicit, active model permission covering
+  destination, purpose, scope, sensitivity ceiling, data boundary, allowed
+  destinations, retention, expiry, and revocation.
 - Provider adapter manifests remain provider-neutral and must explicitly
   declare policy required, redaction required, no real invocation, no external
   I/O, no network call, no raw prompt, no full context, no credential material,
@@ -231,6 +252,11 @@ Entry conditions:
   privacy-sensitive, cross-boundary, full-prompt retention, or provider-side
   state-changing model use requires current policy reevaluation with a fresh
   confirmation receipt as evidence unless a narrower policy blocks it.
+- Credentials are referenced only through opaque credential references that
+  passed the credential boundary. Raw secret material must never be read from
+  environment variables, files, OS keychains, secret stores, logs, memory raw
+  content, prompts, model output, or ambient context, and must never be
+  returned to provider-neutral packages.
 - Visible status shows model destination, active grants, data categories,
   prompt/output retention, pending confirmations, pause state, revoke controls,
   and whether the provider is unavailable, mock-only, awaiting policy, awaiting
@@ -246,6 +272,9 @@ Entry conditions:
   timeout handling, paused or revoked providers, malformed output, output
   redaction, log redaction, retention cleanup, refusal to store full prompts,
   and proof that noop/mock providers never perform a real invocation.
+- Any SDK, protocol, provider documentation, copied schema, fixture, prompt,
+  asset, or implementation portion has a completed third-party license audit
+  and required notices before use.
 
 ## Real Action Execution
 

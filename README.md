@@ -8,9 +8,9 @@ permission-aware policy layer.
 This repository currently contains provider-neutral contracts, deterministic
 mocks, Vigilith-native planner drafts, capability manifests, dry-run task
 graphs, in-memory runtime audit traces, runtime readiness gates, readiness
-milestone maps, provider-neutral model provider contracts with noop/mock implementations,
-reusable synthetic e2e state, generated local synthetic dev UI fixtures, and
-tests for the safety boundary.
+milestone maps, API-ready model provider contracts with disabled/noop/mock
+implementations, reusable synthetic e2e state, generated local synthetic dev
+UI fixtures, and tests for the safety boundary.
 It is not a Hermes/OpenClaw integration, does not yet capture screens, record
 audio or video, connect accounts, persist sensitive context, invoke real
 models, or execute real-world actions.
@@ -45,6 +45,50 @@ All third-party names are used only to describe compatibility. Vigilith's
 adapters are unofficial, are not endorsed by upstream projects, and do not use
 their logos or brand assets.
 
+## Model API Readiness
+
+The current model work is **API-ready contracts**, not a real API
+integration. `@vigilith/model-provider` defines the typed request, response,
+redaction, policy, retention, credential-boundary, and audit metadata that a
+future adapter must satisfy. The package can validate metadata-only requests
+and return deterministic disabled/noop/mock responses for tests.
+
+What works now:
+
+- Constructing and validating redacted metadata-only model requests.
+- Proving policy, permission, retention, sensitivity, and redaction metadata
+  must exist before a request can be represented.
+- Exercising disabled/noop/mock providers that always report
+  `modelInvocationPerformed: false`, `externalIo: false`, and
+  `networkCalled: false`.
+- Evaluating future adapter manifests as metadata only, with fail-closed
+  states for unavailable, blocked, paused, revoked, or policy-required
+  providers.
+
+What does not work now:
+
+- No OpenAI, Anthropic, Hermes, OpenClaw, hosted-model, local-model, or
+  runtime provider is supported or connected. Those names may describe future
+  adapter targets only after the required security and license review.
+- No API key is read, requested, stored, resolved, or passed to any client.
+- `process.env`, local files, OS keychains, secret stores, logs, memory raw
+  content, and ambient context are not read for credentials.
+- No network request, provider SDK call, HTTP call, embedding call, prompt
+  assembly, inference call, streaming call, or model invocation occurs.
+- No prompt, full context, model output, provider response payload, credential,
+  token, or token balance is persisted.
+- No model output can execute or authorize an action.
+
+The disabled adapter boundary is deliberate: it lets the project test the
+shape of safe API integration without crossing into live credentials, network
+I/O, model invocation, retention, or execution.
+
+Future real provider adapters are locked until all of these are complete and
+documented: explicit permission grants, policy evaluation immediately before
+invoke, a redaction pipeline, opaque credential references only, confirmation
+receipts when policy requires them, minimized audit records, enforced
+retention, failure-path tests, and third-party license audit.
+
 ## Repository Layout
 
 | Area | Responsibility |
@@ -66,11 +110,12 @@ Implemented today:
   runtime audit traces, runtime readiness gates and milestone maps, model
   provider requests/responses, action proposals, dry-run routing, UI state,
   and synthetic integration state.
-- `@vigilith/model-provider` defines metadata-only model requests,
-  responses, redaction/sensitivity/policy metadata, and deterministic
-  noop/mock providers. It rejects raw prompts, full context, secrets, tokens,
-  credentials, and unredacted input, and always reports
-  `modelInvocationPerformed: false`.
+- `@vigilith/model-provider` defines API-ready, metadata-only model requests,
+  responses, redaction/sensitivity/policy metadata, future adapter manifests,
+  and deterministic disabled/noop/mock providers. It rejects raw prompts, full
+  context, secrets, tokens, credentials, and unredacted input, and always
+  reports `modelInvocationPerformed: false`, `externalIo: false`, and
+  `networkCalled: false`.
 - A reusable synthetic e2e runner in `packages/integration-contract` that
   returns typed `UiStateModel` or the full synthetic demo result.
 - A reusable synthetic agent-kernel runner in

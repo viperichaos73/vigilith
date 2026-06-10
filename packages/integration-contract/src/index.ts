@@ -24,6 +24,22 @@ export type {
   SyntheticAgentKernelSummary,
 } from "./synthetic-agent-kernel-runner.ts";
 export {
+  runSyntheticModelApiReadiness,
+  runSyntheticModelApiReadinessSummary,
+  syntheticModelApiReadinessEvaluatedAt,
+  syntheticModelApiReadinessGrantExpiresAt,
+  syntheticModelApiReadinessGrantGrantedAt,
+  syntheticModelApiReadinessRequestedAt,
+} from "./synthetic-model-api-readiness.ts";
+export type {
+  SyntheticModelApiReadinessFailureStage,
+  SyntheticModelApiReadinessInput,
+  SyntheticModelApiReadinessResult,
+  SyntheticModelApiReadinessSafetySummary,
+  SyntheticModelApiReadinessScenario,
+  SyntheticModelApiReadinessStatus,
+} from "./synthetic-model-api-readiness.ts";
+export {
   createSyntheticScenarioBrowserModel,
   createSyntheticScenarioBrowserModelFromSummaries,
   syntheticScenarioBrowserOrder,

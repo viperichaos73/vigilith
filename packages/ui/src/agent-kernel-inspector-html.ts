@@ -504,12 +504,13 @@ function renderModelInvocationPreviews(
 
   return panel(
     "Model invocation preview",
-    `${badge("mock-only/unavailable", "dry-run")}${badge("no model invocation", "safe")}${badge("redacted metadata only", "safe")}`,
-    `<p class="summary">These provider-neutral rows preview audit states for future model work only. They are not model responses and do not call a provider, expose raw prompts, include full context, create receipts, or produce action effects.</p>
+    `${badge("model API disabled/unavailable/awaiting policy/blocked/mock-only", "dry-run")}${badge("API adapter unavailable/disabled", "blocked")}${badge("no API key read", "safe")}${badge("no network", "safe")}${badge("no model invocation", "safe")}${badge("policy required before invoke", "review")}`,
+    `<p class="summary">These provider-neutral rows preview model API disabled, unavailable, awaiting policy, blocked, and mock-only audit states for future model work only. They are not model responses and do not call a provider, expose raw prompts, read credentials, open network paths, include full context, create receipts, or produce action effects.</p>
     <table class="table">
       <thead>
         <tr>
           <th>Provider/status</th>
+          <th>Adapter/readiness/credential boundary</th>
           <th>Policy/redaction</th>
           <th>Data boundary</th>
           <th>Non-execution proof</th>
@@ -525,8 +526,9 @@ function renderModelInvocationPreviewRow(
 ): string {
   return `<tr>
     <td>${escapeHtml(preview.providerId)}<br>${badge(formatLabel(preview.status), toneForModelPreviewStatus(preview.status))}<br><span class="summary">${escapeHtml(preview.summary)}</span></td>
+    <td>${escapeHtml(`API adapter ${formatLabel(preview.apiBoundary.adapterStatus)}`)}<br>${escapeHtml(`readiness ${formatLabel(preview.apiBoundary.readinessStatus)}`)}<br>${escapeHtml(`credential boundary ${preview.apiBoundary.credentialBoundary}`)}<br>${escapeHtml(`no API key read: ${String(!preview.apiBoundary.apiKeyRead)}, no network: ${String(!preview.apiBoundary.networkAvailable)}, real adapter available: ${String(preview.apiBoundary.realAdapterAvailable)}`)}</td>
     <td>${escapeHtml(`policy outcome: ${formatLabel(preview.policyOutcome)}`)}<br>${escapeHtml(`redaction: ${formatLabel(preview.redactionStatus)}`)}<br>${escapeHtml(`audit outcome: ${formatLabel(preview.auditOutcome)}`)}</td>
-    <td>${escapeHtml(`${formatLabel(preview.dataBoundary)} / ${formatLabel(preview.retention)}`)}<br>${escapeHtml(`externalIo: ${String(preview.externalIo)}`)}</td>
+    <td>${escapeHtml(`${formatLabel(preview.dataBoundary)} / ${formatLabel(preview.retention)}`)}<br>${escapeHtml(`externalIo: ${String(preview.externalIo)}`)}<br>${escapeHtml(`policy required before invoke: ${String(preview.apiBoundary.policyRequiredBeforeInvoke)}`)}</td>
     <td>${escapeHtml(`rawPromptIncluded: ${String(preview.rawPromptIncluded)}, fullContextIncluded: ${String(preview.fullContextIncluded)}, modelInvocationPerformed: ${String(preview.modelInvocationPerformed)}, confirmationReceiptCreated: ${String(preview.confirmationReceiptCreated)}, actionExecuted: ${String(preview.actionExecuted)}, performedEffects: ${String(preview.performedEffects.length)}`)}</td>
   </tr>`;
 }
@@ -893,7 +895,7 @@ function toneForTaskStatus(status: string): InspectorBadgeTone {
 function toneForModelPreviewStatus(
   status: ModelInvocationPreviewStatus,
 ): InspectorBadgeTone {
-  if (status === "blocked" || status === "unavailable") {
+  if (status === "blocked" || status === "unavailable" || status === "disabled") {
     return "blocked";
   }
 

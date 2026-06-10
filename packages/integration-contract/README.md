@@ -43,6 +43,35 @@ The same contract also proves that external, retained, highly sensitive, and
 cross-boundary model request attempts fail closed as `requires_confirmation`
 instead of silently becoming allowed requests.
 
+## Model API Readiness Contract
+
+`runSyntheticModelApiReadiness()` composes the future API-call boundary without
+connecting a provider:
+
+```text
+minimized redacted context summary
+ -> active permission grant
+ -> allowed policy decision
+ -> ModelRequest pipeline helper
+ -> opaque SecretReference and credential boundary evaluation
+ -> mock-only adapter manifest evaluation
+```
+
+The runner is synthetic metadata only. It never accepts a provider instance,
+SDK client, endpoint, environment variable, raw secret, secret store, network
+handle, filesystem handle, persistence handle, or executor. The allowed path
+proves only that a redacted, local-ephemeral, session-scoped request can reach
+mock-only adapter evaluation with an opaque credential reference. It still
+returns `readyForRealProviderInvocation: false`.
+
+The contract summary records `modelInvocationPerformed: false`,
+`providerInvoked: false`, `externalIo: false`, `networkCalled: false`,
+`secretMaterialReturned: false`, `rawSecretIncluded: false`,
+`actionExecuted: false`, and `performedEffects: []` across success and
+fail-closed cases. Missing grants, blocked policy, confirmation-required
+policy, raw prompt fields, raw secret fields, and unavailable adapter manifests
+all fail closed before any provider invocation path exists.
+
 ## Synthetic Agent-Kernel Contract
 
 The package now includes a synthetic integration-level contract that walks

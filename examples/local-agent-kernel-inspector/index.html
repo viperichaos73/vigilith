@@ -434,37 +434,48 @@
         <section class="panel" aria-label="Model invocation preview">
     <div class="panel-header">
       <h2>Model invocation preview</h2>
-      <div class="badge-row"><span class="badge dry-run">mock-only/unavailable</span><span class="badge safe">no model invocation</span><span class="badge safe">redacted metadata only</span></div>
+      <div class="badge-row"><span class="badge dry-run">model API disabled/unavailable/awaiting policy/blocked/mock-only</span><span class="badge blocked">API adapter unavailable/disabled</span><span class="badge safe">no API key read</span><span class="badge safe">no network</span><span class="badge safe">no model invocation</span><span class="badge review">policy required before invoke</span></div>
     </div>
-    <div class="panel-body"><p class="summary">These provider-neutral rows preview audit states for future model work only. They are not model responses and do not call a provider, expose raw prompts, include full context, create receipts, or produce action effects.</p>
+    <div class="panel-body"><p class="summary">These provider-neutral rows preview model API disabled, unavailable, awaiting policy, blocked, and mock-only audit states for future model work only. They are not model responses and do not call a provider, expose raw prompts, read credentials, open network paths, include full context, create receipts, or produce action effects.</p>
     <table class="table">
       <thead>
         <tr>
           <th>Provider/status</th>
+          <th>Adapter/readiness/credential boundary</th>
           <th>Policy/redaction</th>
           <th>Data boundary</th>
           <th>Non-execution proof</th>
         </tr>
       </thead>
       <tbody><tr>
-    <td>provider-neutral-preview<br><span class="badge blocked">unavailable</span><br><span class="summary">No model provider is connected; this is a redacted audit preview only.</span></td>
+    <td>provider-neutral-preview<br><span class="badge blocked">disabled</span><br><span class="summary">Model API is disabled in this dev preview; no credential material, network, adapter, model invocation, persistence, or action path exists.</span></td>
+    <td>API adapter disabled<br>readiness disabled<br>credential boundary opaque-reference-only<br>no API key read: true, no network: true, real adapter available: false</td>
     <td>policy outcome: not evaluated<br>redaction: redacted metadata only<br>audit outcome: info</td>
-    <td>local ephemeral / do not store<br>externalIo: false</td>
+    <td>local ephemeral / do not store<br>externalIo: false<br>policy required before invoke: true</td>
+    <td>rawPromptIncluded: false, fullContextIncluded: false, modelInvocationPerformed: false, confirmationReceiptCreated: false, actionExecuted: false, performedEffects: 0</td>
+  </tr><tr>
+    <td>provider-neutral-preview<br><span class="badge blocked">unavailable</span><br><span class="summary">No model provider is connected; this is a redacted audit preview only.</span></td>
+    <td>API adapter unavailable<br>readiness unavailable<br>credential boundary opaque-reference-only<br>no API key read: true, no network: true, real adapter available: false</td>
+    <td>policy outcome: not evaluated<br>redaction: redacted metadata only<br>audit outcome: info</td>
+    <td>local ephemeral / do not store<br>externalIo: false<br>policy required before invoke: true</td>
     <td>rawPromptIncluded: false, fullContextIncluded: false, modelInvocationPerformed: false, confirmationReceiptCreated: false, actionExecuted: false, performedEffects: 0</td>
   </tr><tr>
     <td>mock-model-provider<br><span class="badge dry-run">mock-only</span><br><span class="summary">A mock-only model response could be previewed from safe metadata counts, but no model invocation is performed.</span></td>
+    <td>API adapter disabled<br>readiness mock-only<br>credential boundary opaque-reference-only<br>no API key read: true, no network: true, real adapter available: false</td>
     <td>policy outcome: allowed<br>redaction: redacted metadata only<br>audit outcome: dry run</td>
-    <td>local ephemeral / session<br>externalIo: false</td>
+    <td>local ephemeral / session<br>externalIo: false<br>policy required before invoke: true</td>
     <td>rawPromptIncluded: false, fullContextIncluded: false, modelInvocationPerformed: false, confirmationReceiptCreated: false, actionExecuted: false, performedEffects: 0</td>
   </tr><tr>
     <td>provider-neutral-preview<br><span class="badge review">awaiting policy</span><br><span class="summary">A future model request would need policy evaluation before any provider could be considered.</span></td>
+    <td>API adapter disabled<br>readiness awaiting policy<br>credential boundary opaque-reference-only<br>no API key read: true, no network: true, real adapter available: false</td>
     <td>policy outcome: not evaluated<br>redaction: redacted metadata only<br>audit outcome: asked</td>
-    <td>local ephemeral / do not store<br>externalIo: false</td>
+    <td>local ephemeral / do not store<br>externalIo: false<br>policy required before invoke: true</td>
     <td>rawPromptIncluded: false, fullContextIncluded: false, modelInvocationPerformed: false, confirmationReceiptCreated: false, actionExecuted: false, performedEffects: 0</td>
   </tr><tr>
     <td>provider-neutral-preview<br><span class="badge blocked">blocked</span><br><span class="summary">Policy blocks any external model boundary in this local fixture; no prompt or context leaves the process.</span></td>
+    <td>API adapter disabled<br>readiness blocked<br>credential boundary opaque-reference-only<br>no API key read: true, no network: true, real adapter available: false</td>
     <td>policy outcome: blocked<br>redaction: redacted metadata only<br>audit outcome: denied</td>
-    <td>external / do not store<br>externalIo: false</td>
+    <td>external / do not store<br>externalIo: false<br>policy required before invoke: true</td>
     <td>rawPromptIncluded: false, fullContextIncluded: false, modelInvocationPerformed: false, confirmationReceiptCreated: false, actionExecuted: false, performedEffects: 0</td>
   </tr></tbody>
     </table></div>
