@@ -71,7 +71,13 @@ export interface ModelInvocationPreviewApiBoundaryModel {
   readonly readinessStatus: ModelInvocationPreviewStatus;
   readonly credentialBoundary: ModelInvocationPreviewCredentialBoundary;
   readonly apiKeyRead: false;
+  readonly processEnvRead: false;
   readonly networkAvailable: false;
+  readonly networkCalled: false;
+  readonly sdkAvailable: false;
+  readonly sdkLoaded: false;
+  readonly sdkInvoked: false;
+  readonly modelInvocationAvailable: false;
   readonly policyRequiredBeforeInvoke: true;
   readonly realAdapterAvailable: false;
 }
@@ -93,11 +99,19 @@ export type ModelInvocationPreviewDataBoundary =
   | "local_persistent"
   | "external";
 
+export interface ModelInvocationPreviewApprovalBoundaryModel {
+  readonly approvalDoesNotInvokeModel: true;
+  readonly approvalDoesNotExecuteAction: true;
+  readonly modelInvocationRequiresSeparatePolicyEvaluation: true;
+  readonly actionExecutionRequiresSeparatePolicyEvaluation: true;
+}
+
 export interface ModelInvocationPreviewAuditModel {
   readonly id: string;
   readonly providerId: string;
   readonly status: ModelInvocationPreviewStatus;
   readonly apiBoundary: ModelInvocationPreviewApiBoundaryModel;
+  readonly approvalBoundary: ModelInvocationPreviewApprovalBoundaryModel;
   readonly policyOutcome: ModelInvocationPreviewPolicyOutcome;
   readonly policyDecisionId?: string;
   readonly redactionStatus: ModelInvocationPreviewRedactionStatus;

@@ -130,13 +130,43 @@ test("synthetic agent-kernel runner derives the inspector model contract without
       preview.id,
     );
     assert.equal(preview.apiBoundary.apiKeyRead, false, preview.id);
+    assert.equal(preview.apiBoundary.processEnvRead, false, preview.id);
     assert.equal(preview.apiBoundary.networkAvailable, false, preview.id);
+    assert.equal(preview.apiBoundary.networkCalled, false, preview.id);
+    assert.equal(preview.apiBoundary.sdkAvailable, false, preview.id);
+    assert.equal(preview.apiBoundary.sdkLoaded, false, preview.id);
+    assert.equal(preview.apiBoundary.sdkInvoked, false, preview.id);
+    assert.equal(
+      preview.apiBoundary.modelInvocationAvailable,
+      false,
+      preview.id,
+    );
     assert.equal(
       preview.apiBoundary.policyRequiredBeforeInvoke,
       true,
       preview.id,
     );
     assert.equal(preview.apiBoundary.realAdapterAvailable, false, preview.id);
+    assert.equal(
+      preview.approvalBoundary.approvalDoesNotInvokeModel,
+      true,
+      preview.id,
+    );
+    assert.equal(
+      preview.approvalBoundary.approvalDoesNotExecuteAction,
+      true,
+      preview.id,
+    );
+    assert.equal(
+      preview.approvalBoundary.modelInvocationRequiresSeparatePolicyEvaluation,
+      true,
+      preview.id,
+    );
+    assert.equal(
+      preview.approvalBoundary.actionExecutionRequiresSeparatePolicyEvaluation,
+      true,
+      preview.id,
+    );
     assert.equal(preview.rawPromptIncluded, false, preview.id);
     assert.equal(preview.fullContextIncluded, false, preview.id);
     assert.equal(preview.modelInvocationPerformed, false, preview.id);

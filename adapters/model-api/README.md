@@ -31,13 +31,30 @@ All returned operation metadata is inert:
 - `modelInvocationPerformed: false`
 - `externalIo: false`
 - `networkCalled: false`
+- `requiresPolicy: true`
+- `requiresRedaction: true`
 - `rawPromptIncluded: false`
 - `fullContextIncluded: false`
+- `credentialMaterialIncluded: false`
+- `bearerMaterialIncluded: false`
 - `secretMaterialReturned: false`
 
 The manifest requires policy and redaction, rejects raw prompts, full context,
 credential material, and bearer material, and declares no real invocation, no
 external I/O, and no network call.
+
+## Compliance Harness
+
+The package tests run the provider-neutral model adapter compliance harness
+from `@vigilith/model-provider` against the manifest, disabled adapter results,
+and adapter source surface. This harness is the entry gate for any future real
+provider adapter work. It currently permits only disabled/mock/noop/synthetic
+behavior and rejects raw prompts, full context, credential material, bearer
+material, network capability, external I/O, `process.env`, key reads, and
+provider SDK usage.
+
+Passing the harness is not a provider support declaration. It only proves this
+adapter shell remains disabled and does not prepare or invoke a real provider.
 
 ## Explicit Non-Goals
 

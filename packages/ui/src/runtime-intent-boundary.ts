@@ -44,6 +44,10 @@ export interface RuntimeIntentBoundaryResult {
   readonly futureRuntimeMustHandle: boolean;
   readonly confirmationReceiptCreated: false;
   readonly confirmationReceiptId: null;
+  readonly modelInvocationPerformed: false;
+  readonly providerInvoked: false;
+  readonly externalIo: false;
+  readonly networkCalled: false;
   readonly actionExecuted: false;
   readonly adapterCalled: false;
   readonly executorCalled: false;
@@ -240,6 +244,10 @@ function createKnownIntentResult(
     futureRuntimeMustHandle: input.futureRuntimeMustHandle ?? false,
     confirmationReceiptCreated: false,
     confirmationReceiptId: null,
+    modelInvocationPerformed: false,
+    providerInvoked: false,
+    externalIo: false,
+    networkCalled: false,
     actionExecuted: false,
     adapterCalled: false,
     executorCalled: false,
@@ -274,6 +282,10 @@ function createRejectedIntentResult(
     futureRuntimeMustHandle: false,
     confirmationReceiptCreated: false,
     confirmationReceiptId: null,
+    modelInvocationPerformed: false,
+    providerInvoked: false,
+    externalIo: false,
+    networkCalled: false,
     actionExecuted: false,
     adapterCalled: false,
     executorCalled: false,

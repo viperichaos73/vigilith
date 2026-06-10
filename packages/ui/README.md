@@ -104,12 +104,16 @@ synthetic/dry-run only: `realRunnerConnected`, `realSensingAvailable`,
 `wouldExecuteAction: false`.
 
 `ModelInvocationPreviewAuditModel` is a provider-neutral UI/audit preview for
-future model invocation states. It can display `unavailable`, `mock-only`,
-`awaiting_policy`, and `blocked` rows with provider id, policy outcome,
-redaction status, retention, and data boundary. It is not a model response:
-`rawPromptIncluded`, `fullContextIncluded`, `modelInvocationPerformed`, and
-`externalIo` are always `false`, and preview rows never create receipts,
-execute actions, call adapters, call executors, or record performed effects.
+future model invocation states. It can display `disabled`, `unavailable`,
+`mock-only`, `awaiting_policy`, and `blocked` rows with provider-neutral ids,
+policy outcome, redaction status, retention, data boundary, and future adapter
+target readiness evidence. It is not a model response: `apiKeyRead`,
+`processEnvRead`, `networkCalled`, `sdkAvailable`, `sdkLoaded`, `sdkInvoked`,
+`modelInvocationAvailable`, `rawPromptIncluded`, `fullContextIncluded`,
+`modelInvocationPerformed`, and `externalIo` are always `false`.
+`approvalBoundary` states that approval does not invoke a model or execute an
+action, and preview rows never create receipts, call adapters, call executors,
+or record performed effects.
 
 `renderAgentKernelInspectorHtml` emits inert static HTML for local inspection
 of `AgentKernelInspectorModel`. It includes no scripts and must continue to

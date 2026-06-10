@@ -10,6 +10,7 @@ import {
   createModelInputSummary,
   createModelRedactionMetadata,
   createModelRequest,
+  assertModelProviderAdapterCompliance,
 } from "../../../packages/model-provider/src/index.ts";
 
 const sourceUrl = new URL("../src/index.ts", import.meta.url);
@@ -69,20 +70,39 @@ test("disabled adapter returns blocked no-I/O results", async () => {
   const adapter = new DisabledModelApiAdapter();
   const prepared = await adapter.prepareRequest(baseRequest);
   const generated = await adapter.generate(baseRequest);
+  const source = await readFile(sourceUrl, "utf8");
+  const report = assertModelProviderAdapterCompliance({
+    manifest: adapter.getProviderManifest(),
+    adapterResults: [prepared, generated],
+    sourceFiles: [
+      {
+        label: "adapters/model-api/src/index.ts",
+        text: source,
+      },
+    ],
+  });
 
   assert.equal(adapter.providerId, "model-api");
   assert.equal(adapter.status, "disabled");
   assert.equal(adapter.getProviderManifest(), manifest);
+  assert.equal(report.compliant, true);
+  assert.equal(report.providerId, "model-api");
+  assert.equal(report.mode, "unavailable");
 
   for (const result of [prepared, generated]) {
     assert.equal(result.status, "blocked");
     assert.equal(result.requestId, baseRequest.id);
     assert.equal(result.providerId, "model-api");
+    assert.equal(result.adapterMode, "disabled");
+    assert.equal(result.requiresPolicy, true);
+    assert.equal(result.requiresRedaction, true);
     assert.equal(result.modelInvocationPerformed, false);
     assert.equal(result.externalIo, false);
     assert.equal(result.networkCalled, false);
     assert.equal(result.rawPromptIncluded, false);
     assert.equal(result.fullContextIncluded, false);
+    assert.equal(result.credentialMaterialIncluded, false);
+    assert.equal(result.bearerMaterialIncluded, false);
     assert.equal(result.secretMaterialReturned, false);
   }
 
@@ -95,6 +115,9 @@ test("disabled adapter returns blocked no-I/O results", async () => {
 test("custom provider ids keep the same disabled manifest constraints", () => {
   const adapter = new DisabledModelApiAdapter("future-provider-shell");
   const providerManifest = adapter.getProviderManifest();
+  const report = assertModelProviderAdapterCompliance({
+    manifest: providerManifest,
+  });
 
   assert.equal(providerManifest.providerId, "future-provider-shell");
   assert.equal(providerManifest.mode, "unavailable");
@@ -107,6 +130,8 @@ test("custom provider ids keep the same disabled manifest constraints", () => {
   assert.equal(providerManifest.acceptsFullContext, false);
   assert.equal(providerManifest.acceptsCredentialMaterial, false);
   assert.equal(providerManifest.acceptsBearerMaterial, false);
+  assert.equal(report.compliant, true);
+  assert.equal(report.providerId, "future-provider-shell");
 });
 
 test("disabled adapter validates request metadata and rejects raw fields", async () => {
@@ -122,20 +147,24 @@ test("disabled adapter validates request metadata and rejects raw fields", async
   );
 });
 
-test("source contains no real API transport credential or SDK capability", async () => {
-  const source = await readFile(sourceUrl, "utf8");
-  const forbiddenPatterns = [
-    ["fetch", /\bfetch\s*\(/],
-    ["node:http", /node:http/],
-    ["node:https", /node:https/],
-    ["process.env", /process\.env/],
-    ["readFile", /\breadFile\b/],
-    ["writeFile", /\bwriteFile\b/],
-    ["OpenAI SDK", /\bOpenAI\b|openai\b/],
-    ["Anthropic SDK", /\bAnthropic\b|anthropic\b/],
-  ];
-
-  for (const [name, pattern] of forbiddenPatterns) {
-    assert.doesNotMatch(source, pattern, name);
-  }
+test("compliance harness rejects source with transport credentials or SDK capability", () => {
+  assert.throws(
+    () =>
+      assertModelProviderAdapterCompliance({
+        manifest,
+        sourceFiles: [
+          {
+            label: "future-provider.ts",
+            text: [
+              'import OpenAI from "openai";',
+              "const key = process.env.OPENAI_API_KEY;",
+              "await fetch('https://example.invalid', {",
+              "  headers: { authorization: `Bearer ${key}` },",
+              "});",
+            ].join("\n"),
+          },
+        ],
+      }),
+    /Model provider adapter compliance failed/,
+  );
 });

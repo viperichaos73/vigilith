@@ -17,7 +17,10 @@ import type {
 } from "@vigilith/model-provider";
 import { DefaultPolicyEngine } from "@vigilith/policy-engine";
 import type {
+  DataBoundary,
+  DataSensitivity,
   PermissionGrant,
+  PermissionRetention,
   PolicyDecision,
   PolicyRuleSet,
 } from "@vigilith/policy-engine";
@@ -31,6 +34,12 @@ export const syntheticModelApiReadinessGrantGrantedAt =
 export const syntheticModelApiReadinessGrantExpiresAt =
   "2026-06-10T09:00:00.000Z";
 
+const syntheticModelApiReadinessRevokedAt = "2026-06-10T07:58:00.000Z";
+const syntheticModelApiReadinessFutureGrantGrantedAt =
+  "2026-06-10T08:05:00.000Z";
+const syntheticModelApiReadinessStalePolicyEvaluatedAt =
+  "2026-06-10T07:59:59.000Z";
+
 const modelReadinessPurpose =
   "Prepare a redacted model API request for user-reviewed provider readiness.";
 const credentialBoundaryPurpose =
@@ -39,11 +48,24 @@ const credentialBoundaryPurpose =
 export type SyntheticModelApiReadinessScenario =
   | "ready"
   | "missing_grant"
+  | "revoked_grant"
+  | "expired_grant"
+  | "future_grant"
+  | "retention_mismatch"
+  | "data_boundary_mismatch"
+  | "sensitivity_mismatch"
   | "policy_blocked"
   | "requires_confirmation"
+  | "confirmation_missing_receipt"
   | "raw_prompt"
   | "raw_secret"
-  | "adapter_unavailable";
+  | "policy_stale"
+  | "policy_bypass_attempt"
+  | "adapter_unavailable"
+  | "malformed_manifest"
+  | "provider_manifest_paused"
+  | "provider_manifest_revoked"
+  | "provider_manifest_blocked";
 
 export type SyntheticModelApiReadinessStatus =
   | "ready_for_mock_only_adapter"
@@ -90,7 +112,7 @@ export interface SyntheticModelApiReadinessResult {
   readonly modelPermissionGrants: readonly PermissionGrant[];
   readonly modelRequestPipeline: ModelRequestPipelineResult;
   readonly secretAccessDecision: SecretAccessDecision | null;
-  readonly adapterManifest: ModelProviderAdapterManifest;
+  readonly adapterManifest: unknown;
   readonly adapterEvaluation: ModelProviderAdapterEvaluation | null;
   readonly safety: SyntheticModelApiReadinessSafetySummary;
 }
@@ -108,15 +130,12 @@ export async function runSyntheticModelApiReadiness(
   const grantExpiresAt =
     input.grantExpiresAt ?? syntheticModelApiReadinessGrantExpiresAt;
 
-  const modelPermissionGrants =
-    scenario === "missing_grant"
-      ? []
-      : [
-          createModelPermissionGrant({
-            grantedAt: grantGrantedAt,
-            expiresAt: grantExpiresAt,
-          }),
-        ];
+  const modelPermissionGrants = createModelPermissionGrants({
+    scenario,
+    evaluatedAt,
+    grantGrantedAt,
+    grantExpiresAt,
+  });
   const policyDecision = await evaluateModelReadinessPolicy({
     scenario,
     requestedAt,
@@ -197,6 +216,14 @@ export async function runSyntheticModelApiReadinessSummary(
 function createModelPermissionGrant(input: {
   readonly grantedAt: string;
   readonly expiresAt: string;
+  readonly overrides?: {
+    readonly maxSensitivity?: DataSensitivity;
+    readonly dataBoundary?: DataBoundary;
+    readonly retention?: PermissionRetention;
+    readonly grantedAt?: string;
+    readonly expiresAt?: string;
+    readonly revokedAt?: string;
+  };
 }): PermissionGrant {
   return {
     state: "granted",
@@ -208,7 +235,73 @@ function createModelPermissionGrant(input: {
     retention: "session",
     grantedAt: input.grantedAt,
     expiresAt: input.expiresAt,
+    ...(input.overrides ?? {}),
   };
+}
+
+function createModelPermissionGrants(input: {
+  readonly scenario: SyntheticModelApiReadinessScenario;
+  readonly evaluatedAt: string;
+  readonly grantGrantedAt: string;
+  readonly grantExpiresAt: string;
+}): readonly PermissionGrant[] {
+  if (input.scenario === "missing_grant") {
+    return [];
+  }
+
+  const base = {
+    grantedAt: input.grantGrantedAt,
+    expiresAt: input.grantExpiresAt,
+  };
+
+  switch (input.scenario) {
+    case "revoked_grant":
+      return [
+        createModelPermissionGrant({
+          ...base,
+          overrides: { revokedAt: syntheticModelApiReadinessRevokedAt },
+        }),
+      ];
+    case "expired_grant":
+      return [
+        createModelPermissionGrant({
+          ...base,
+          overrides: { expiresAt: input.evaluatedAt },
+        }),
+      ];
+    case "future_grant":
+      return [
+        createModelPermissionGrant({
+          ...base,
+          overrides: {
+            grantedAt: syntheticModelApiReadinessFutureGrantGrantedAt,
+          },
+        }),
+      ];
+    case "retention_mismatch":
+      return [
+        createModelPermissionGrant({
+          ...base,
+          overrides: { retention: "do_not_store" },
+        }),
+      ];
+    case "data_boundary_mismatch":
+      return [
+        createModelPermissionGrant({
+          ...base,
+          overrides: { dataBoundary: "external" },
+        }),
+      ];
+    case "sensitivity_mismatch":
+      return [
+        createModelPermissionGrant({
+          ...base,
+          overrides: { maxSensitivity: "public" },
+        }),
+      ];
+    default:
+      return [createModelPermissionGrant(base)];
+  }
 }
 
 function createCredentialPermissionGrant(input: {
@@ -263,7 +356,8 @@ function createPolicyRules(
   const confirmation =
     scenario === "policy_blocked"
       ? "blocked"
-      : scenario === "requires_confirmation"
+      : scenario === "requires_confirmation" ||
+          scenario === "confirmation_missing_receipt"
         ? "requires_confirmation"
         : "allowed";
 
@@ -346,10 +440,13 @@ function createSecretAccessReadinessRequest(input: {
     }),
     policy: {
       evaluationRequired: true,
-      bypassAllowed: false,
+      bypassAllowed: input.scenario === "policy_bypass_attempt",
       outcome: "allowed",
       decisionId: `policy-secret-access-${input.scenario}`,
-      evaluatedAt: input.evaluatedAt,
+      evaluatedAt:
+        input.scenario === "policy_stale"
+          ? syntheticModelApiReadinessStalePolicyEvaluatedAt
+          : input.evaluatedAt,
       reason:
         "Synthetic policy allows opaque credential-reference evaluation only.",
       constraints: [
@@ -375,11 +472,40 @@ function createSecretAccessReadinessRequest(input: {
 
 function createReadinessAdapterManifest(
   scenario: SyntheticModelApiReadinessScenario,
-): ModelProviderAdapterManifest {
-  const mode: ModelProviderAdapterMode =
-    scenario === "adapter_unavailable" ? "unavailable" : "mock_only";
+): unknown {
+  if (scenario === "malformed_manifest") {
+    return {
+      ...readinessAdapterManifestInput("mock_only"),
+      syntheticUnsupportedField: "malformed_manifest_fixture",
+    };
+  }
 
-  return createModelProviderAdapterManifest({
+  return createModelProviderAdapterManifest(
+    readinessAdapterManifestInput(readinessAdapterMode(scenario)),
+  );
+}
+
+function readinessAdapterMode(
+  scenario: SyntheticModelApiReadinessScenario,
+): ModelProviderAdapterMode {
+  switch (scenario) {
+    case "adapter_unavailable":
+      return "unavailable";
+    case "provider_manifest_paused":
+      return "paused";
+    case "provider_manifest_revoked":
+      return "revoked";
+    case "provider_manifest_blocked":
+      return "blocked";
+    default:
+      return "mock_only";
+  }
+}
+
+function readinessAdapterManifestInput(
+  mode: ModelProviderAdapterMode,
+): ModelProviderAdapterManifest {
+  return {
     providerId: "synthetic-model-api-readiness-adapter",
     mode,
     dataBoundary: "local_ephemeral",
@@ -393,7 +519,7 @@ function createReadinessAdapterManifest(
     acceptsFullContext: false,
     acceptsCredentialMaterial: false,
     acceptsBearerMaterial: false,
-  });
+  };
 }
 
 function readinessStatus(input: {

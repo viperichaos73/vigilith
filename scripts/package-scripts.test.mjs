@@ -9,13 +9,18 @@ const packageJson = JSON.parse(
 test("root test script keeps workspace, script, and fixture checks wired", () => {
   assert.equal(
     packageJson.scripts?.test,
-    "pnpm --recursive --if-present test && node --test scripts/*.test.mjs && pnpm examples:check-fixtures",
+    "pnpm --recursive --if-present test && node --test scripts/*.test.mjs && pnpm model-api:check-boundary && pnpm examples:check-fixtures",
   );
   assert.deepEqual(packageJson.scripts?.test.split(" && "), [
     "pnpm --recursive --if-present test",
     "node --test scripts/*.test.mjs",
+    "pnpm model-api:check-boundary",
     "pnpm examples:check-fixtures",
   ]);
+  assert.equal(
+    packageJson.scripts?.["model-api:check-boundary"],
+    "node scripts/check-model-api-boundary.mjs",
+  );
   assert.equal(
     packageJson.scripts?.["examples:check-fixtures"],
     "node scripts/check-dev-ui-fixtures.mjs --check",

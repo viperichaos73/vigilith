@@ -51,6 +51,13 @@ const requiredAgentKernelInspectorSafetyCopy = [
   "no adapter",
   "no model",
   "no execution",
+  "credential boundary opaque-reference-only",
+  "no API key read",
+  "no process.env",
+  "no network",
+  "no SDK",
+  "policy required before invoke",
+  "no model invocation",
 ];
 const requiredReadinessDashboardSafetyCopy = [
   "provider-neutral",
@@ -101,7 +108,10 @@ const forbiddenModelApiCapabilityStrings = [
     /\b[A-Z0-9_]*(?:OPENAI|ANTHROPIC|GEMINI|MISTRAL|COHERE|GROQ|DEEPSEEK)[A-Z0-9_]*KEY\b/,
   ],
   ["generic model env key", /\bMODEL_API_KEY\b/],
-  ["env read", /\bprocess\s*\.\s*env\b|\bimport\.meta\s*\.\s*env\b|\bgetenv\b/i],
+  [
+    "env read",
+    /\bprocess\s*\.\s*env\s*(?:[.[?]|\?\.)|\bimport\.meta\s*\.\s*env\s*(?:[.[?]|\?\.)|\bgetenv\s*\(/i,
+  ],
   ["authorization header", /\bAuthorization\b|\bBearer\s+[A-Za-z0-9._-]+/i],
   [
     "model SDK package",
@@ -397,13 +407,43 @@ test("mock model invocation previews cover audit states without invoking models"
       preview.id,
     );
     assert.equal(preview.apiBoundary.apiKeyRead, false, preview.id);
+    assert.equal(preview.apiBoundary.processEnvRead, false, preview.id);
     assert.equal(preview.apiBoundary.networkAvailable, false, preview.id);
+    assert.equal(preview.apiBoundary.networkCalled, false, preview.id);
+    assert.equal(preview.apiBoundary.sdkAvailable, false, preview.id);
+    assert.equal(preview.apiBoundary.sdkLoaded, false, preview.id);
+    assert.equal(preview.apiBoundary.sdkInvoked, false, preview.id);
+    assert.equal(
+      preview.apiBoundary.modelInvocationAvailable,
+      false,
+      preview.id,
+    );
     assert.equal(
       preview.apiBoundary.policyRequiredBeforeInvoke,
       true,
       preview.id,
     );
     assert.equal(preview.apiBoundary.realAdapterAvailable, false, preview.id);
+    assert.equal(
+      preview.approvalBoundary.approvalDoesNotInvokeModel,
+      true,
+      preview.id,
+    );
+    assert.equal(
+      preview.approvalBoundary.approvalDoesNotExecuteAction,
+      true,
+      preview.id,
+    );
+    assert.equal(
+      preview.approvalBoundary.modelInvocationRequiresSeparatePolicyEvaluation,
+      true,
+      preview.id,
+    );
+    assert.equal(
+      preview.approvalBoundary.actionExecutionRequiresSeparatePolicyEvaluation,
+      true,
+      preview.id,
+    );
     assert.equal(preview.redactionStatus, "redacted_metadata_only", preview.id);
     assert.equal(preview.rawPromptIncluded, false, preview.id);
     assert.equal(preview.fullContextIncluded, false, preview.id);
@@ -941,10 +981,16 @@ test("agent kernel inspector renderer shows only synthetic dry-run chain", () =>
     "API adapter unavailable/disabled",
     "credential boundary opaque-reference-only",
     "no API key read",
+    "no process.env",
     "no network",
+    "no SDK",
     "policy required before invoke",
     "no model invocation",
     "redacted metadata only",
+    "networkCalled: false",
+    "modelInvocationAvailable: false",
+    "approvalDoesNotInvokeModel: true",
+    "approvalDoesNotExecuteAction: true",
     "rawPromptIncluded: false",
     "fullContextIncluded: false",
     "modelInvocationPerformed: false",
@@ -1477,6 +1523,10 @@ function assertNoDevUiExecution(state) {
 function assertNoRuntimeBoundaryExecution(result) {
   assert.equal(result.confirmationReceiptCreated, false);
   assert.equal(result.confirmationReceiptId, null);
+  assert.equal(result.modelInvocationPerformed, false);
+  assert.equal(result.providerInvoked, false);
+  assert.equal(result.externalIo, false);
+  assert.equal(result.networkCalled, false);
   assert.equal(result.actionExecuted, false);
   assert.equal(result.adapterCalled, false);
   assert.equal(result.executorCalled, false);

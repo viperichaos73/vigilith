@@ -108,6 +108,7 @@ export type {
   InterventionSuggestionModel,
   ModelInvocationPreviewAdapterStatus,
   ModelInvocationPreviewApiBoundaryModel,
+  ModelInvocationPreviewApprovalBoundaryModel,
   ModelInvocationPreviewAuditModel,
   ModelInvocationPreviewCredentialBoundary,
   ModelInvocationPreviewDataBoundary,

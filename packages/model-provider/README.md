@@ -14,7 +14,10 @@ This package defines:
 - `ModelProvider`
 - `ModelProviderAdapterManifest`
 - `ModelProviderAdapterEvaluation`
+- `ModelProviderAdapterComplianceResult`
 - `createModelRequestFromPipeline()`
+- `createModelProviderAdapterComplianceReport()`
+- `assertModelProviderAdapterCompliance()`
 - `NoopModelProvider`
 - `MockModelProvider`
 - redaction, sensitivity, data-boundary, retention, permission-reference, and
@@ -155,6 +158,40 @@ results still report:
 - `externalIo: false`
 - `networkCalled: false`
 - no raw prompt, full context, credential material, or bearer material
+
+## Adapter Compliance Harness
+
+`createModelProviderAdapterComplianceReport()` and
+`assertModelProviderAdapterCompliance()` are the provider-neutral compliance
+harness for model adapter manifests, adapter results, and adapter source
+surfaces. They are a future real-provider entry gate, not a provider support
+claim.
+
+The harness requires every checked adapter boundary to preserve:
+
+- `requiresPolicy: true`
+- `requiresRedaction: true`
+- no raw prompt
+- no full context
+- no credential material
+- no bearer material
+- no network
+- no external I/O
+- `modelInvocationPerformed: false`
+- current-only `adapterMode`: `disabled`, `mock`, `noop`, or `synthetic`
+
+Source checks reject direct network capability, filesystem/process/OS access,
+`process.env`, raw key/token variable patterns, and common provider SDK
+imports or symbols. This is intentionally conservative so future adapters must
+make credential access, transport, retention, and policy changes explicit in
+their own reviewed adapter/service boundary before they can be considered.
+
+Adapters should expose operation results that satisfy
+`ModelProviderAdapterComplianceResult` and should run the harness in their
+package tests. Passing this harness means only that the adapter remains
+disabled/mock/noop/synthetic and respects the current no-invocation contract.
+It does not mean Vigilith supports, endorses, or can call a named model
+provider.
 
 ## Trust Boundary
 

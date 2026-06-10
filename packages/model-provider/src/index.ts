@@ -187,6 +187,60 @@ export interface ModelProvider {
   generate(request: ModelRequest): Promise<ModelResponse>;
 }
 
+export const modelProviderAdapterComplianceModes = [
+  "disabled",
+  "mock",
+  "noop",
+  "synthetic",
+] as const;
+
+export type ModelProviderAdapterComplianceMode =
+  (typeof modelProviderAdapterComplianceModes)[number];
+
+export interface ModelProviderAdapterComplianceResult {
+  readonly providerId: string;
+  readonly adapterMode: ModelProviderAdapterComplianceMode;
+  readonly requiresPolicy: true;
+  readonly requiresRedaction: true;
+  readonly modelInvocationPerformed: false;
+  readonly externalIo: false;
+  readonly networkCalled: false;
+  readonly rawPromptIncluded: false;
+  readonly fullContextIncluded: false;
+  readonly credentialMaterialIncluded: false;
+  readonly bearerMaterialIncluded: false;
+}
+
+export interface ModelProviderAdapterComplianceSource {
+  readonly label: string;
+  readonly text: string;
+}
+
+export interface ModelProviderAdapterComplianceInput {
+  readonly manifest: unknown;
+  readonly adapterResults?: readonly unknown[];
+  readonly sourceFiles?: readonly ModelProviderAdapterComplianceSource[];
+}
+
+export interface ModelProviderAdapterComplianceCheck {
+  readonly scope: "manifest" | "adapter_result" | "source";
+  readonly subject: string;
+  readonly requirement: string;
+  readonly passed: boolean;
+  readonly message: string;
+}
+
+export interface ModelProviderAdapterComplianceReport {
+  readonly kind: "model_provider_adapter_compliance_report";
+  readonly compliant: boolean;
+  readonly providerId: string;
+  readonly mode?: ModelProviderAdapterMode;
+  readonly adapterResultCount: number;
+  readonly sourceFileCount: number;
+  readonly checks: readonly ModelProviderAdapterComplianceCheck[];
+  readonly diagnostics: readonly string[];
+}
+
 export interface ModelInputSummaryCounts {
   readonly fieldCount: number;
   readonly itemCount?: number;
@@ -439,6 +493,72 @@ const failClosedProviderConstraints = [
   "no-bearer-material",
 ] as const;
 
+const forbiddenAdapterSourcePatterns = [
+  {
+    requirement: "no_network",
+    name: "fetch",
+    pattern: /\bfetch\s*\(/,
+  },
+  {
+    requirement: "no_network",
+    name: "HTTP/network module",
+    pattern:
+      /(?:from\s+|import\s*\(\s*)["'](?:node:)?(?:http|https|net|tls|dgram|dns)\b/,
+  },
+  {
+    requirement: "no_network",
+    name: "network client dependency",
+    pattern:
+      /["'](?:axios|got|ky|node-fetch|undici|ws|websocket|eventsource)["']/i,
+  },
+  {
+    requirement: "no_network",
+    name: "WebSocket",
+    pattern: /\bWebSocket\s*\(/,
+  },
+  {
+    requirement: "no_external_io",
+    name: "filesystem import",
+    pattern:
+      /(?:from\s+|import\s*\(\s*)["'](?:node:)?fs(?:\/promises)?\b/,
+  },
+  {
+    requirement: "no_external_io",
+    name: "process or OS module",
+    pattern:
+      /(?:from\s+|import\s*\(\s*)["'](?:node:)?(?:child_process|process|os)\b/,
+  },
+  {
+    requirement: "no_external_io",
+    name: "filesystem operation",
+    pattern:
+      /\b(?:readFile|writeFile|appendFile|mkdir|rm|unlink|createReadStream|createWriteStream)\b/,
+  },
+  {
+    requirement: "no_env",
+    name: "process.env",
+    pattern: /process\.env/,
+  },
+  {
+    requirement: "no_key_read",
+    name: "raw key/token variable",
+    pattern:
+      /\b(?:apiKey|api_key|accessToken|access_token|refreshToken|refresh_token|secretKey|secret_key|bearerToken|bearer_token)\b/,
+  },
+  {
+    requirement: "no_provider_sdk",
+    name: "provider SDK import",
+    pattern:
+      /["'](?:openai|@anthropic-ai\/sdk|@google\/generative-ai|@mistralai\/mistralai|cohere-ai|groq-sdk|ollama)["']/i,
+  },
+  {
+    requirement: "no_provider_sdk",
+    name: "provider SDK symbol",
+    pattern:
+      /\b(?:OpenAI|Anthropic|GoogleGenerativeAI|Mistral|CohereClient|Groq|Ollama)\b/,
+  },
+] as const;
+
 const defaultRedactionMetadata: ModelRedactionMetadata = {
   redacted: true,
   rawPromptIncluded: false,
@@ -661,6 +781,343 @@ export function evaluateModelProviderAdapterForMockOnlyRequest(
     constraints: [...mockOnlyProviderConstraints],
     diagnostics: [],
   };
+}
+
+export function createModelProviderAdapterComplianceReport(
+  input: ModelProviderAdapterComplianceInput,
+): ModelProviderAdapterComplianceReport {
+  const checks: ModelProviderAdapterComplianceCheck[] = [];
+  const diagnostics: string[] = [];
+  let providerId = "unknown-provider";
+  let mode: ModelProviderAdapterMode | undefined;
+
+  try {
+    const manifest = normalizeModelProviderAdapterManifest(input.manifest);
+    providerId = manifest.providerId;
+    mode = manifest.mode;
+    addManifestComplianceChecks(manifest, checks);
+  } catch (error) {
+    diagnostics.push(readErrorMessage(error));
+    pushComplianceCheck(
+      checks,
+      "manifest",
+      "manifest",
+      "manifest_contract",
+      false,
+      readErrorMessage(error),
+    );
+  }
+
+  const adapterResults = input.adapterResults ?? [];
+  adapterResults.forEach((result, index) =>
+    addAdapterResultComplianceChecks(result, index, checks, diagnostics),
+  );
+
+  const sourceFiles = input.sourceFiles ?? [];
+  sourceFiles.forEach((source) =>
+    addAdapterSourceComplianceChecks(source, checks),
+  );
+
+  const compliant = checks.every((check) => check.passed);
+
+  return {
+    kind: "model_provider_adapter_compliance_report",
+    compliant,
+    providerId,
+    ...(mode === undefined ? {} : { mode }),
+    adapterResultCount: adapterResults.length,
+    sourceFileCount: sourceFiles.length,
+    checks,
+    diagnostics,
+  };
+}
+
+export function assertModelProviderAdapterCompliance(
+  input: ModelProviderAdapterComplianceInput,
+): ModelProviderAdapterComplianceReport {
+  const report = createModelProviderAdapterComplianceReport(input);
+
+  if (!report.compliant) {
+    const failures = report.checks
+      .filter((check) => !check.passed)
+      .map(
+        (check) =>
+          `${check.scope}:${check.subject}:${check.requirement}: ${check.message}`,
+      );
+
+    throw new TypeError(
+      `Model provider adapter compliance failed for ${report.providerId}: ${failures.join("; ")}`,
+    );
+  }
+
+  return report;
+}
+
+function addManifestComplianceChecks(
+  manifest: ModelProviderAdapterManifest,
+  checks: ModelProviderAdapterComplianceCheck[],
+): void {
+  const subject = `manifest:${manifest.providerId}`;
+
+  pushComplianceCheck(
+    checks,
+    "manifest",
+    subject,
+    "policy_required",
+    manifest.requiresPolicy === true,
+    "manifest must require policy evaluation",
+  );
+  pushComplianceCheck(
+    checks,
+    "manifest",
+    subject,
+    "redaction_required",
+    manifest.requiresRedaction === true,
+    "manifest must require redaction",
+  );
+  pushComplianceCheck(
+    checks,
+    "manifest",
+    subject,
+    "no_raw_prompt",
+    manifest.acceptsRawPrompt === false,
+    "manifest must reject raw prompts",
+  );
+  pushComplianceCheck(
+    checks,
+    "manifest",
+    subject,
+    "no_full_context",
+    manifest.acceptsFullContext === false,
+    "manifest must reject full context",
+  );
+  pushComplianceCheck(
+    checks,
+    "manifest",
+    subject,
+    "no_credential_material",
+    manifest.acceptsCredentialMaterial === false,
+    "manifest must reject credential material",
+  );
+  pushComplianceCheck(
+    checks,
+    "manifest",
+    subject,
+    "no_bearer_material",
+    manifest.acceptsBearerMaterial === false,
+    "manifest must reject bearer material",
+  );
+  pushComplianceCheck(
+    checks,
+    "manifest",
+    subject,
+    "no_network",
+    manifest.networkCalled === false,
+    "manifest must declare no network calls",
+  );
+  pushComplianceCheck(
+    checks,
+    "manifest",
+    subject,
+    "no_external_io",
+    manifest.externalIo === false,
+    "manifest must declare no external I/O",
+  );
+  pushComplianceCheck(
+    checks,
+    "manifest",
+    subject,
+    "model_invocation_not_performed",
+    manifest.modelInvocationPerformed === false,
+    "manifest must declare modelInvocationPerformed false",
+  );
+  pushComplianceCheck(
+    checks,
+    "manifest",
+    subject,
+    "mock_disabled_noop_or_synthetic_only",
+    manifest.mode === "unavailable" || manifest.mode === "mock_only",
+    "adapter manifest mode must remain disabled/unavailable or mock-only",
+  );
+}
+
+function addAdapterResultComplianceChecks(
+  result: unknown,
+  index: number,
+  checks: ModelProviderAdapterComplianceCheck[],
+  diagnostics: string[],
+): void {
+  const subject = `adapter_result:${index}`;
+
+  if (!isRecord(result)) {
+    diagnostics.push(`${subject} must be an object.`);
+    pushComplianceCheck(
+      checks,
+      "adapter_result",
+      subject,
+      "result_contract",
+      false,
+      "adapter result must be an object",
+    );
+    return;
+  }
+
+  const providerId = readComplianceProviderId(result);
+  const resultSubject = `${subject}:${providerId}`;
+
+  addBooleanFalseResultCheck(
+    result,
+    checks,
+    resultSubject,
+    "modelInvocationPerformed",
+    "model_invocation_not_performed",
+  );
+  addBooleanFalseResultCheck(
+    result,
+    checks,
+    resultSubject,
+    "externalIo",
+    "no_external_io",
+  );
+  addBooleanFalseResultCheck(
+    result,
+    checks,
+    resultSubject,
+    "networkCalled",
+    "no_network",
+  );
+  addBooleanTrueResultCheck(
+    result,
+    checks,
+    resultSubject,
+    "requiresPolicy",
+    "policy_required",
+  );
+  addBooleanTrueResultCheck(
+    result,
+    checks,
+    resultSubject,
+    "requiresRedaction",
+    "redaction_required",
+  );
+  addBooleanFalseResultCheck(
+    result,
+    checks,
+    resultSubject,
+    "rawPromptIncluded",
+    "no_raw_prompt",
+  );
+  addBooleanFalseResultCheck(
+    result,
+    checks,
+    resultSubject,
+    "fullContextIncluded",
+    "no_full_context",
+  );
+  addBooleanFalseResultCheck(
+    result,
+    checks,
+    resultSubject,
+    "credentialMaterialIncluded",
+    "no_credential_material",
+  );
+  addBooleanFalseResultCheck(
+    result,
+    checks,
+    resultSubject,
+    "bearerMaterialIncluded",
+    "no_bearer_material",
+  );
+
+  pushComplianceCheck(
+    checks,
+    "adapter_result",
+    resultSubject,
+    "mock_disabled_noop_or_synthetic_only",
+    isAllowedComplianceMode(result.adapterMode),
+    "adapter result must declare disabled, mock, noop, or synthetic adapterMode",
+  );
+}
+
+function addAdapterSourceComplianceChecks(
+  source: ModelProviderAdapterComplianceSource,
+  checks: ModelProviderAdapterComplianceCheck[],
+): void {
+  for (const { requirement, name, pattern } of forbiddenAdapterSourcePatterns) {
+    pushComplianceCheck(
+      checks,
+      "source",
+      source.label,
+      requirement,
+      !pattern.test(source.text),
+      `source must not contain ${name}`,
+    );
+  }
+}
+
+function readComplianceProviderId(result: Record<string, unknown>): string {
+  return isNonEmptyString(result.providerId)
+    ? result.providerId
+    : "unknown-provider";
+}
+
+function addBooleanFalseResultCheck(
+  result: Record<string, unknown>,
+  checks: ModelProviderAdapterComplianceCheck[],
+  subject: string,
+  field: string,
+  requirement: string,
+): void {
+  pushComplianceCheck(
+    checks,
+    "adapter_result",
+    subject,
+    requirement,
+    result[field] === false,
+    `adapter result ${field} must be false`,
+  );
+}
+
+function addBooleanTrueResultCheck(
+  result: Record<string, unknown>,
+  checks: ModelProviderAdapterComplianceCheck[],
+  subject: string,
+  field: string,
+  requirement: string,
+): void {
+  pushComplianceCheck(
+    checks,
+    "adapter_result",
+    subject,
+    requirement,
+    result[field] === true,
+    `adapter result ${field} must be true`,
+  );
+}
+
+function pushComplianceCheck(
+  checks: ModelProviderAdapterComplianceCheck[],
+  scope: ModelProviderAdapterComplianceCheck["scope"],
+  subject: string,
+  requirement: string,
+  passed: boolean,
+  message: string,
+): void {
+  checks.push({
+    scope,
+    subject,
+    requirement,
+    passed,
+    message,
+  });
+}
+
+function isAllowedComplianceMode(
+  value: unknown,
+): value is ModelProviderAdapterComplianceMode {
+  return modelProviderAdapterComplianceModes.includes(
+    value as ModelProviderAdapterComplianceMode,
+  );
 }
 
 export function createModelRequestFromPipeline(

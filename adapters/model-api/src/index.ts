@@ -3,6 +3,7 @@ import {
   normalizeModelRequest,
 } from "@vigilith/model-provider";
 import type {
+  ModelProviderAdapterComplianceResult,
   ModelProviderAdapterManifest,
   ModelRequest,
 } from "@vigilith/model-provider";
@@ -16,14 +17,19 @@ export type ModelApiBlockedReason =
 interface ModelApiBlockedResultBase {
   readonly requestId: string;
   readonly providerId: string;
+  readonly adapterMode: "disabled";
   readonly status: "blocked";
   readonly reason: ModelApiBlockedReason;
   readonly summary: string;
+  readonly requiresPolicy: true;
+  readonly requiresRedaction: true;
   readonly modelInvocationPerformed: false;
   readonly externalIo: false;
   readonly networkCalled: false;
   readonly rawPromptIncluded: false;
   readonly fullContextIncluded: false;
+  readonly credentialMaterialIncluded: false;
+  readonly bearerMaterialIncluded: false;
   readonly secretMaterialReturned: false;
 }
 
@@ -132,17 +138,22 @@ function blockedResult(
   reason: ModelApiBlockedReason,
   summary: string,
 ): ModelApiPreparedRequest | ModelApiBlockedGenerationResult {
-  const base: ModelApiBlockedResultBase = {
+  const base: ModelApiBlockedResultBase & ModelProviderAdapterComplianceResult = {
     requestId,
     providerId,
+    adapterMode: "disabled",
     status: "blocked",
     reason,
     summary,
+    requiresPolicy: true,
+    requiresRedaction: true,
     modelInvocationPerformed: false,
     externalIo: false,
     networkCalled: false,
     rawPromptIncluded: false,
     fullContextIncluded: false,
+    credentialMaterialIncluded: false,
+    bearerMaterialIncluded: false,
     secretMaterialReturned: false,
   };
 

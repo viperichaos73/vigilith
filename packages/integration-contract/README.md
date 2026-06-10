@@ -68,9 +68,13 @@ The contract summary records `modelInvocationPerformed: false`,
 `providerInvoked: false`, `externalIo: false`, `networkCalled: false`,
 `secretMaterialReturned: false`, `rawSecretIncluded: false`,
 `actionExecuted: false`, and `performedEffects: []` across success and
-fail-closed cases. Missing grants, blocked policy, confirmation-required
-policy, raw prompt fields, raw secret fields, and unavailable adapter manifests
-all fail closed before any provider invocation path exists.
+fail-closed cases. The failure matrix covers missing, revoked, expired, future,
+retention-mismatched, data-boundary-mismatched, and sensitivity-mismatched
+grants; blocked policy; confirmation-required policy without a receipt; raw
+prompt fields; raw secret fields; stale policy metadata; policy bypass
+attempts; malformed adapter manifests; and unavailable, paused, revoked, or
+blocked provider manifests. All fail closed before any provider invocation path
+exists.
 
 ## Synthetic Agent-Kernel Contract
 

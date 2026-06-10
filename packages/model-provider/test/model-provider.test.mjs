@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   MockModelProvider,
   NoopModelProvider,
+  assertModelProviderAdapterCompliance,
+  createModelProviderAdapterComplianceReport,
   createModelProviderAdapterManifest,
   createModelInputSummary,
   createModelRequestFromPipeline,
@@ -113,6 +115,23 @@ function manifest(overrides = {}) {
     acceptsBearerMaterial: false,
     ...overrides,
   });
+}
+
+function complianceResult(overrides = {}) {
+  return {
+    providerId: "mock-adapter",
+    adapterMode: "mock",
+    requiresPolicy: true,
+    requiresRedaction: true,
+    modelInvocationPerformed: false,
+    externalIo: false,
+    networkCalled: false,
+    rawPromptIncluded: false,
+    fullContextIncluded: false,
+    credentialMaterialIncluded: false,
+    bearerMaterialIncluded: false,
+    ...overrides,
+  };
 }
 
 function pipelineInput(overrides = {}) {
@@ -572,6 +591,102 @@ test("provider adapter manifests declare provider-neutral future boundary metada
     "paused",
     "revoked",
   ]);
+});
+
+test("adapter compliance harness accepts only provider-neutral disabled mock noop or synthetic boundaries", () => {
+  for (const adapterMode of ["disabled", "mock", "noop", "synthetic"]) {
+    const report = assertModelProviderAdapterCompliance({
+      manifest: manifest({
+        mode: adapterMode === "mock" ? "mock_only" : "unavailable",
+      }),
+      adapterResults: [complianceResult({ adapterMode })],
+      sourceFiles: [
+        {
+          label: `${adapterMode}-adapter.ts`,
+          text: "export const adapterMode = 'synthetic';",
+        },
+      ],
+    });
+
+    assert.equal(report.kind, "model_provider_adapter_compliance_report");
+    assert.equal(report.compliant, true, adapterMode);
+    assert.equal(report.providerId, "mock-adapter", adapterMode);
+    assert.equal(report.adapterResultCount, 1, adapterMode);
+    assert.equal(report.sourceFileCount, 1, adapterMode);
+    assert.equal(
+      report.checks.some(
+        (check) =>
+          check.requirement === "model_invocation_not_performed" &&
+          check.passed,
+      ),
+      true,
+      adapterMode,
+    );
+  }
+});
+
+test("adapter compliance harness fails closed on live provider shapes source I/O and secret material", () => {
+  const report = createModelProviderAdapterComplianceReport({
+    manifest: manifest({ mode: "policy_required" }),
+    adapterResults: [
+      complianceResult({
+        adapterMode: "live",
+        requiresPolicy: false,
+        requiresRedaction: false,
+        modelInvocationPerformed: true,
+        externalIo: true,
+        networkCalled: true,
+        rawPromptIncluded: true,
+        fullContextIncluded: true,
+        credentialMaterialIncluded: true,
+        bearerMaterialIncluded: true,
+      }),
+    ],
+    sourceFiles: [
+      {
+        label: "future-live-adapter.ts",
+        text: [
+          'import OpenAI from "openai";',
+          "const apiKey = process.env.OPENAI_API_KEY;",
+          "await fetch('https://example.invalid');",
+        ].join("\n"),
+      },
+    ],
+  });
+
+  const failedRequirements = report.checks
+    .filter((check) => !check.passed)
+    .map((check) => check.requirement);
+
+  assert.equal(report.compliant, false);
+  assert.equal(
+    failedRequirements.includes("mock_disabled_noop_or_synthetic_only"),
+    true,
+  );
+  assert.equal(failedRequirements.includes("policy_required"), true);
+  assert.equal(failedRequirements.includes("redaction_required"), true);
+  assert.equal(
+    failedRequirements.includes("model_invocation_not_performed"),
+    true,
+  );
+  assert.equal(failedRequirements.includes("no_external_io"), true);
+  assert.equal(failedRequirements.includes("no_network"), true);
+  assert.equal(failedRequirements.includes("no_raw_prompt"), true);
+  assert.equal(failedRequirements.includes("no_full_context"), true);
+  assert.equal(failedRequirements.includes("no_credential_material"), true);
+  assert.equal(failedRequirements.includes("no_bearer_material"), true);
+  assert.equal(failedRequirements.includes("no_env"), true);
+  assert.equal(failedRequirements.includes("no_key_read"), true);
+  assert.equal(failedRequirements.includes("no_provider_sdk"), true);
+
+  assert.throws(
+    () =>
+      assertModelProviderAdapterCompliance({
+        manifest: manifest({ mode: "policy_required" }),
+        adapterResults: [complianceResult({ adapterMode: "live" })],
+      }),
+    /Model provider adapter compliance failed/,
+  );
 });
 
 test("provider adapter manifests fail closed on real invocation network raw context and credentials", () => {
