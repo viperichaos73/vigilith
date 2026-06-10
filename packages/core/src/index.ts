@@ -14,6 +14,15 @@ export type { MemoryStore } from "./memory-store.ts";
 export { MockDecisionLoop } from "./mock-decision-loop.ts";
 export { NoopMemoryStore } from "./noop-memory-store.ts";
 export {
+  createCredentialBoundary,
+  createSecretReference,
+  defaultCredentialBoundary,
+  evaluateSecretAccessRequest,
+  secretAccessBoundaryConstraints,
+  secretAccessScopes,
+  secretReferenceKinds,
+} from "./credential-boundary.ts";
+export {
   RuntimeAuditTraceError,
   appendRuntimeAuditEvent,
   createRuntimeAuditTrace,
@@ -39,6 +48,18 @@ export type {
   Provenance,
   Sensitivity,
 } from "./primitives.ts";
+export type {
+  CredentialBoundary,
+  SecretAccessAuditMetadata,
+  SecretAccessBlockReason,
+  SecretAccessDecision,
+  SecretAccessDecisionReason,
+  SecretAccessPolicyEvaluation,
+  SecretAccessRequest,
+  SecretAccessScope,
+  SecretReference,
+  SecretReferenceKind,
+} from "./credential-boundary.ts";
 export type {
   RuntimeAuditEvent,
   RuntimeAuditEventType,

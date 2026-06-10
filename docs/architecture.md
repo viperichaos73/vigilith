@@ -97,9 +97,11 @@ integration, do not invoke a real model, and do not execute actions.
   task graphs, validates declared capabilities and planner policy metadata, and
   keeps every node unexecuted with zero performed effects.
 - `packages/model-provider` defines provider-neutral model request/response
-  contracts, redaction and policy metadata, and noop/mock providers. It rejects
-  raw prompts, full context, secrets, tokens, credentials, and unredacted input,
-  and every response reports `modelInvocationPerformed: false`.
+  contracts, future adapter manifests, mock-only adapter evaluation, redaction
+  and policy metadata, and noop/mock providers. It rejects raw prompts, full
+  context, secrets, tokens, credentials, and unredacted input, and every
+  response reports `modelInvocationPerformed: false`, `externalIo: false`, and
+  `networkCalled: false`.
 - `packages/policy-engine` is the mandatory authorization boundary.
 - `packages/memory` stores and retrieves scoped, retention-aware memories and
   defines a contract-only persistent write boundary evaluator. It does not

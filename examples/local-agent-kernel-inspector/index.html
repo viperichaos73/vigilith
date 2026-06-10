@@ -431,6 +431,44 @@
     <div class="panel-body"><p class="summary">The checked-in HTML is an inert local fixture. UI approval remains an intent-only review state and cannot become execution.</p>
     <dl class="kv"><dt>Generated at</dt><dd>2026-06-07T09:00:04.000Z</dd><dt>Data source</dt><dd>synthetic fixtures only</dd><dt>Dry-run only</dt><dd>true</dd><dt>Real runner connected</dt><dd>false</dd><dt>Remote transmission allowed</dt><dd>false</dd><dt>Sensitive persistence allowed</dt><dd>false</dd><dt>Approval does not execute</dt><dd>true</dd><dt>Route calls</dt><dd>1</dd><dt>Model invocation count</dt><dd>0</dd><dt>Adapter invocation count</dt><dd>0</dd><dt>Runtime invocation count</dt><dd>0</dd><dt>Executor invocation count</dt><dd>0</dd></dl></div>
   </section>
+        <section class="panel" aria-label="Model invocation preview">
+    <div class="panel-header">
+      <h2>Model invocation preview</h2>
+      <div class="badge-row"><span class="badge dry-run">mock-only/unavailable</span><span class="badge safe">no model invocation</span><span class="badge safe">redacted metadata only</span></div>
+    </div>
+    <div class="panel-body"><p class="summary">These provider-neutral rows preview audit states for future model work only. They are not model responses and do not call a provider, expose raw prompts, include full context, create receipts, or produce action effects.</p>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Provider/status</th>
+          <th>Policy/redaction</th>
+          <th>Data boundary</th>
+          <th>Non-execution proof</th>
+        </tr>
+      </thead>
+      <tbody><tr>
+    <td>provider-neutral-preview<br><span class="badge blocked">unavailable</span><br><span class="summary">No model provider is connected; this is a redacted audit preview only.</span></td>
+    <td>policy outcome: not evaluated<br>redaction: redacted metadata only<br>audit outcome: info</td>
+    <td>local ephemeral / do not store<br>externalIo: false</td>
+    <td>rawPromptIncluded: false, fullContextIncluded: false, modelInvocationPerformed: false, confirmationReceiptCreated: false, actionExecuted: false, performedEffects: 0</td>
+  </tr><tr>
+    <td>mock-model-provider<br><span class="badge dry-run">mock-only</span><br><span class="summary">A mock-only model response could be previewed from safe metadata counts, but no model invocation is performed.</span></td>
+    <td>policy outcome: allowed<br>redaction: redacted metadata only<br>audit outcome: dry run</td>
+    <td>local ephemeral / session<br>externalIo: false</td>
+    <td>rawPromptIncluded: false, fullContextIncluded: false, modelInvocationPerformed: false, confirmationReceiptCreated: false, actionExecuted: false, performedEffects: 0</td>
+  </tr><tr>
+    <td>provider-neutral-preview<br><span class="badge review">awaiting policy</span><br><span class="summary">A future model request would need policy evaluation before any provider could be considered.</span></td>
+    <td>policy outcome: not evaluated<br>redaction: redacted metadata only<br>audit outcome: asked</td>
+    <td>local ephemeral / do not store<br>externalIo: false</td>
+    <td>rawPromptIncluded: false, fullContextIncluded: false, modelInvocationPerformed: false, confirmationReceiptCreated: false, actionExecuted: false, performedEffects: 0</td>
+  </tr><tr>
+    <td>provider-neutral-preview<br><span class="badge blocked">blocked</span><br><span class="summary">Policy blocks any external model boundary in this local fixture; no prompt or context leaves the process.</span></td>
+    <td>policy outcome: blocked<br>redaction: redacted metadata only<br>audit outcome: denied</td>
+    <td>external / do not store<br>externalIo: false</td>
+    <td>rawPromptIncluded: false, fullContextIncluded: false, modelInvocationPerformed: false, confirmationReceiptCreated: false, actionExecuted: false, performedEffects: 0</td>
+  </tr></tbody>
+    </table></div>
+  </section>
         <section class="panel" aria-label="Planner draft">
     <div class="panel-header">
       <h2>Planner draft</h2>

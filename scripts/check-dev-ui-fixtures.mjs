@@ -169,6 +169,10 @@ function validateAgentKernelInspectorFixture(html, fixturePath) {
     "synthetic fixtures only",
     "Planner draft",
     "Capability lookup",
+    "Model invocation preview",
+    "mock-only/unavailable",
+    "no model invocation",
+    "redacted metadata only",
     "Task graph nodes",
     "Policy/dry-run result",
     "Runtime audit trace summary",
@@ -177,11 +181,18 @@ function validateAgentKernelInspectorFixture(html, fixturePath) {
     "Executor invocation count",
     "Raw sensitive content included",
     "Actions executed",
+    "rawPromptIncluded: false",
+    "fullContextIncluded: false",
+    "modelInvocationPerformed: false",
   ]) {
     assertContains(html, text, fixturePath);
   }
 
   for (const text of [
+    "unavailable",
+    "mock-only",
+    "awaiting policy",
+    "blocked",
     "Model invocation count</dt><dd>0</dd>",
     "Adapter invocation count</dt><dd>0</dd>",
     "Runtime invocation count</dt><dd>0</dd>",

@@ -13,6 +13,7 @@ The package composes only mock and dry-run components:
 - mock event candidates
 - minimized context snapshots
 - policy-engine evaluation
+- provider-neutral model request pipeline checks
 - dry-run action routing
 - framework-neutral `UiStateModel` and audit models
 
@@ -20,6 +21,27 @@ It does not read real sensors, call real desktop APIs, transmit data, persist ra
 context, invoke a real model, integrate Hermes/OpenClaw, or execute actions.
 The tests assert that every action proposal requires policy evaluation and that
 final action results keep `executed: false`.
+
+## Model Request Pipeline Contract
+
+The integration tests include a metadata-only model request pipeline:
+
+```text
+minimized context snapshot
+ -> policy-engine decision
+ -> redaction and permission metadata
+ -> ModelRequest
+```
+
+This path uses `@vigilith/model-provider`'s pipeline helper to prove the
+contract can create a `ModelRequest` without invoking a provider. The fixture
+passes only redacted summary counts, active permission grants, and policy
+metadata. It asserts zero model invocations, zero provider calls, zero network
+calls, zero persistence, and zero action execution.
+
+The same contract also proves that external, retained, highly sensitive, and
+cross-boundary model request attempts fail closed as `requires_confirmation`
+instead of silently becoming allowed requests.
 
 ## Synthetic Agent-Kernel Contract
 

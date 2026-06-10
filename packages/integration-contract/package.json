@@ -13,6 +13,7 @@
     "@vigilith/core": "workspace:*",
     "@vigilith/decision-engine": "workspace:*",
     "@vigilith/event-detector": "workspace:*",
+    "@vigilith/model-provider": "workspace:*",
     "@vigilith/perception": "workspace:*",
     "@vigilith/policy-engine": "workspace:*",
     "@vigilith/task-graph-runtime": "workspace:*",

@@ -6,6 +6,7 @@ import type {
   AgentKernelRuntimeAuditTraceSummaryModel,
   AgentKernelTaskGraphModel,
   AgentKernelTaskGraphNodeModel,
+  ModelInvocationPreviewAuditModel,
   PolicyOutcome,
   PolicyOutcomeUiState,
 } from "@vigilith/ui";
@@ -103,6 +104,7 @@ export function createAgentKernelInspectorModelFromSyntheticResult(
     capabilityLookups: [createCapabilityLookupModel(result)],
     taskGraph: createTaskGraphModel(result),
     policyDryRun: createPolicyDryRunResultModel(result),
+    modelInvocationPreviews: createModelInvocationPreviews(result),
     runtimeAuditTrace: createRuntimeAuditTraceModel(result),
     reviewControls: {
       approve: {
@@ -143,6 +145,126 @@ export function createAgentKernelInspectorModelFromSyntheticResult(
       },
     },
   };
+}
+
+function createModelInvocationPreviews(
+  result: SyntheticAgentKernelResult,
+): readonly ModelInvocationPreviewAuditModel[] {
+  const mockPolicyDecisionId = "model-preview-mock-only:policy";
+  const blockedPolicyDecisionId = "model-preview-blocked:policy";
+  const policyRequirement = getOnly(
+    result.planDraft.policyRequirements,
+    "planner policy requirement",
+  );
+
+  return [
+    {
+      id: "model-preview-unavailable",
+      providerId: "provider-neutral-preview",
+      status: "unavailable",
+      policyOutcome: "not_evaluated",
+      redactionStatus: "redacted_metadata_only",
+      rawPromptIncluded: false,
+      fullContextIncluded: false,
+      rawSensitiveInputIncluded: false,
+      rawSensitiveOutputIncluded: false,
+      modelInvocationPerformed: false,
+      externalIo: false,
+      retention: "do_not_store",
+      dataBoundary: "local_ephemeral",
+      auditCategory: "system",
+      auditOutcome: "info",
+      relatedIds: [result.planDraft.id],
+      sensitiveDetailsRedacted: true,
+      confirmationReceiptCreated: false,
+      actionExecuted: false,
+      adapterCalled: false,
+      executorCalled: false,
+      performedEffects: [],
+      summary:
+        "No model provider is connected; this is a redacted audit preview only.",
+    },
+    {
+      id: "model-preview-mock-only",
+      providerId: "mock-model-provider",
+      status: "mock-only",
+      policyOutcome: "allowed",
+      policyDecisionId: mockPolicyDecisionId,
+      redactionStatus: "redacted_metadata_only",
+      rawPromptIncluded: false,
+      fullContextIncluded: false,
+      rawSensitiveInputIncluded: false,
+      rawSensitiveOutputIncluded: false,
+      modelInvocationPerformed: false,
+      externalIo: false,
+      retention: "session",
+      dataBoundary: "local_ephemeral",
+      auditCategory: "system",
+      auditOutcome: "dry_run",
+      relatedIds: [result.planDraft.id, mockPolicyDecisionId],
+      sensitiveDetailsRedacted: true,
+      confirmationReceiptCreated: false,
+      actionExecuted: false,
+      adapterCalled: false,
+      executorCalled: false,
+      performedEffects: [],
+      summary:
+        "A mock-only model response could be previewed from safe metadata counts, but no model invocation is performed.",
+    },
+    {
+      id: "model-preview-awaiting-policy",
+      providerId: "provider-neutral-preview",
+      status: "awaiting_policy",
+      policyOutcome: "not_evaluated",
+      redactionStatus: "redacted_metadata_only",
+      rawPromptIncluded: false,
+      fullContextIncluded: false,
+      rawSensitiveInputIncluded: false,
+      rawSensitiveOutputIncluded: false,
+      modelInvocationPerformed: false,
+      externalIo: false,
+      retention: "do_not_store",
+      dataBoundary: "local_ephemeral",
+      auditCategory: "policy",
+      auditOutcome: "asked",
+      relatedIds: [policyRequirement.id],
+      sensitiveDetailsRedacted: true,
+      confirmationReceiptCreated: false,
+      actionExecuted: false,
+      adapterCalled: false,
+      executorCalled: false,
+      performedEffects: [],
+      summary:
+        "A future model request would need policy evaluation before any provider could be considered.",
+    },
+    {
+      id: "model-preview-blocked",
+      providerId: "provider-neutral-preview",
+      status: "blocked",
+      policyOutcome: "blocked",
+      policyDecisionId: blockedPolicyDecisionId,
+      redactionStatus: "redacted_metadata_only",
+      rawPromptIncluded: false,
+      fullContextIncluded: false,
+      rawSensitiveInputIncluded: false,
+      rawSensitiveOutputIncluded: false,
+      modelInvocationPerformed: false,
+      externalIo: false,
+      retention: "do_not_store",
+      dataBoundary: "external",
+      auditCategory: "policy",
+      auditOutcome: "denied",
+      relatedIds: [blockedPolicyDecisionId],
+      sensitiveDetailsRedacted: true,
+      confirmationReceiptCreated: false,
+      actionExecuted: false,
+      adapterCalled: false,
+      executorCalled: false,
+      performedEffects: [],
+      summary:
+        "Policy blocks any external model boundary in this local fixture; no prompt or context leaves the process.",
+    },
+  ];
 }
 
 function createPlannerDraftModel(

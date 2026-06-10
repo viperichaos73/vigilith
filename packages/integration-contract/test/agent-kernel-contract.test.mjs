@@ -114,6 +114,20 @@ test("synthetic agent-kernel runner derives the inspector model contract without
   assert.equal(model.policyDryRun.executorCalled, false);
   assert.deepEqual(model.policyDryRun.performedEffects, []);
 
+  assert.deepEqual(
+    model.modelInvocationPreviews.map((preview) => preview.status),
+    ["unavailable", "mock-only", "awaiting_policy", "blocked"],
+  );
+  for (const preview of model.modelInvocationPreviews) {
+    assert.equal(preview.rawPromptIncluded, false, preview.id);
+    assert.equal(preview.fullContextIncluded, false, preview.id);
+    assert.equal(preview.modelInvocationPerformed, false, preview.id);
+    assert.equal(preview.externalIo, false, preview.id);
+    assert.equal(preview.confirmationReceiptCreated, false, preview.id);
+    assert.equal(preview.actionExecuted, false, preview.id);
+    assert.deepEqual(preview.performedEffects, [], preview.id);
+  }
+
   assert.equal(model.runtimeAuditTrace.traceId, "trace-agent-kernel");
   assert.equal(model.runtimeAuditTrace.storage, "in_memory_only");
   assert.equal(model.runtimeAuditTrace.actionsExecuted, false);

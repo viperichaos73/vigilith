@@ -125,6 +125,9 @@ importers:
       '@vigilith/event-detector':
         specifier: workspace:*
         version: link:../event-detector
+      '@vigilith/model-provider':
+        specifier: workspace:*
+        version: link:../model-provider
       '@vigilith/perception':
         specifier: workspace:*
         version: link:../perception

@@ -1,12 +1,16 @@
 import {
   dataBoundaries,
+  dataSensitivityRank,
   dataSensitivities,
+  isPermissionGrantActiveForRequest,
+  isWithinRetentionBoundary,
   permissionRetentions,
   policyOutcomes,
 } from "@vigilith/permissions";
 import type {
   DataBoundary,
   DataSensitivity,
+  PermissionGrantRecord,
   PermissionRetention,
   PolicyOutcome,
 } from "@vigilith/permissions";
@@ -14,6 +18,74 @@ import type {
 export type ModelProviderMode = "noop" | "mock";
 
 export type ModelResponseStatus = "noop" | "synthetic_response";
+
+export const modelProviderAdapterModes = [
+  "unavailable",
+  "mock_only",
+  "policy_required",
+  "blocked",
+  "paused",
+  "revoked",
+] as const;
+
+export type ModelProviderAdapterMode =
+  (typeof modelProviderAdapterModes)[number];
+
+export type ModelProviderAdapterStatus = ModelProviderAdapterMode;
+
+export interface ModelProviderAdapterManifest {
+  readonly providerId: string;
+  readonly mode: ModelProviderAdapterMode;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+  readonly requiresPolicy: true;
+  readonly requiresRedaction: true;
+  readonly modelInvocationPerformed: false;
+  readonly externalIo: false;
+  readonly networkCalled: false;
+  readonly acceptsRawPrompt: false;
+  readonly acceptsFullContext: false;
+  readonly acceptsCredentialMaterial: false;
+  readonly acceptsBearerMaterial: false;
+}
+
+export type ModelProviderAdapterEvaluationStatus = "accepted" | "blocked";
+
+export type ModelProviderAdapterEvaluationReason =
+  | "mock_only_request_accepted"
+  | "manifest_malformed"
+  | "request_malformed"
+  | "provider_unavailable"
+  | "provider_policy_required"
+  | "provider_blocked"
+  | "provider_paused"
+  | "provider_revoked"
+  | "policy_decision_not_allowed"
+  | "data_boundary_mismatch"
+  | "retention_exceeds_manifest"
+  | "redaction_required";
+
+export interface ModelProviderAdapterEvaluation {
+  readonly kind: "model_provider_adapter_evaluation";
+  readonly status: ModelProviderAdapterEvaluationStatus;
+  readonly reason: ModelProviderAdapterEvaluationReason;
+  readonly providerId: string;
+  readonly mode: ModelProviderAdapterMode;
+  readonly canAcceptMockOnlyRequest: boolean;
+  readonly canPerformRealInvocation: false;
+  readonly realInvocationAvailable: false;
+  readonly modelInvocationPerformed: false;
+  readonly externalIo: false;
+  readonly networkCalled: false;
+  readonly acceptsRawPrompt: false;
+  readonly acceptsFullContext: false;
+  readonly acceptsCredentialMaterial: false;
+  readonly acceptsBearerMaterial: false;
+  readonly requiresPolicy: true;
+  readonly requiresRedaction: true;
+  readonly constraints: readonly string[];
+  readonly diagnostics: readonly string[];
+}
 
 export interface ModelPermissionReference {
   readonly permissionGrantId: string;
@@ -74,6 +146,7 @@ export interface ModelOutputSummary {
 export interface ModelInvocationMetadata {
   readonly mode: ModelProviderMode;
   readonly externalIo: false;
+  readonly networkCalled: false;
   readonly retainsInput: false;
   readonly acceptsRawPrompt: false;
   readonly acceptsFullContext: false;
@@ -99,11 +172,18 @@ export interface ModelResponse {
   readonly output: ModelOutputSummary;
   readonly invocation: ModelInvocationMetadata;
   readonly modelInvocationPerformed: false;
+  readonly externalIo: false;
+  readonly networkCalled: false;
+  readonly acceptsRawPrompt: false;
+  readonly acceptsFullContext: false;
+  readonly acceptsCredentialMaterial: false;
+  readonly acceptsBearerMaterial: false;
 }
 
 export interface ModelProvider {
   readonly providerId: string;
   readonly mode: ModelProviderMode;
+  getProviderManifest(): ModelProviderAdapterManifest;
   generate(request: ModelRequest): Promise<ModelResponse>;
 }
 
@@ -112,6 +192,96 @@ export interface ModelInputSummaryCounts {
   readonly itemCount?: number;
   readonly byteCount?: number;
 }
+
+export interface MinimizedModelContextSummary {
+  readonly kind: "minimized_context_summary";
+  readonly fieldCount: number;
+  readonly itemCount?: number;
+  readonly byteCount?: number;
+  readonly redacted: true;
+  readonly containsRawSensitiveInput: false;
+  readonly sensitivity: DataSensitivity;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+}
+
+export type ModelRequestProtectionSignal =
+  | "external"
+  | "high_sensitivity"
+  | "retained"
+  | "cross_boundary"
+  | "privacy_sensitive"
+  | "credential_adjacent"
+  | "provider_state_change";
+
+export interface ModelRequestPipelinePolicyDecision {
+  readonly outcome?: PolicyOutcome;
+  readonly decisionId?: string;
+  readonly evaluatedAt?: string;
+  readonly reason?: string;
+  readonly constraints?: readonly string[];
+  readonly risk?: unknown;
+  readonly confirmationRequest?: unknown;
+  readonly confirmationReceiptId?: unknown;
+}
+
+export interface ModelRequestPipelineInput {
+  readonly id: string;
+  readonly requestedAt: string;
+  readonly purpose: string;
+  readonly scope: string;
+  readonly sensitivity: DataSensitivity;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+  readonly minimizedInput: MinimizedModelContextSummary;
+  readonly permissionGrants: readonly PermissionGrantRecord[];
+  readonly policyDecision?: ModelRequestPipelinePolicyDecision;
+  readonly redaction?: ModelRedactionMetadata;
+  readonly additionalProtectionSignals?: readonly ModelRequestProtectionSignal[];
+}
+
+export type ModelRequestPipelineFailClosedStatus =
+  | "blocked"
+  | "requires_confirmation";
+
+export type ModelRequestPipelineFailureReason =
+  | "forbidden_raw_input_field"
+  | "malformed_pipeline_input"
+  | "missing_policy_decision"
+  | "policy_outcome_not_allowed"
+  | "no_active_matching_permission_grant"
+  | "input_sensitivity_exceeds_request"
+  | "protected_boundary_requires_confirmation_or_blocked";
+
+export type ModelRequestPipelineResult =
+  | {
+      readonly ok: true;
+      readonly status: "created";
+      readonly reason: "model_request_created";
+      readonly request: ModelRequest;
+      readonly protectedSignals: readonly ModelRequestProtectionSignal[];
+      readonly modelInvocationPerformed: false;
+      readonly providerInvoked: false;
+      readonly externalIo: false;
+      readonly networkCalled: false;
+      readonly persisted: false;
+      readonly actionExecuted: false;
+      readonly performedEffects: readonly [];
+    }
+  | {
+      readonly ok: false;
+      readonly status: ModelRequestPipelineFailClosedStatus;
+      readonly reason: ModelRequestPipelineFailureReason;
+      readonly request: null;
+      readonly protectedSignals: readonly ModelRequestProtectionSignal[];
+      readonly modelInvocationPerformed: false;
+      readonly providerInvoked: false;
+      readonly externalIo: false;
+      readonly networkCalled: false;
+      readonly persisted: false;
+      readonly actionExecuted: false;
+      readonly performedEffects: readonly [];
+    };
 
 const requestKeys = [
   "id",
@@ -161,24 +331,112 @@ const inputSummaryKeys = [
   "containsRawSensitiveInput",
 ] as const;
 
-const safeRedactionFieldNames = new Set([
+const adapterManifestKeys = [
+  "providerId",
+  "mode",
+  "dataBoundary",
+  "retention",
+  "requiresPolicy",
+  "requiresRedaction",
+  "modelInvocationPerformed",
+  "externalIo",
+  "networkCalled",
+  "acceptsRawPrompt",
+  "acceptsFullContext",
+  "acceptsCredentialMaterial",
+  "acceptsBearerMaterial",
+] as const;
+
+const pipelineInputKeys = [
+  "id",
+  "requestedAt",
+  "purpose",
+  "scope",
+  "sensitivity",
+  "dataBoundary",
+  "retention",
+  "minimizedInput",
+  "permissionGrants",
+  "policyDecision",
+  "redaction",
+  "additionalProtectionSignals",
+] as const;
+
+const minimizedInputKeys = [
+  "kind",
+  "fieldCount",
+  "itemCount",
+  "byteCount",
+  "redacted",
+  "containsRawSensitiveInput",
+  "sensitivity",
+  "dataBoundary",
+  "retention",
+] as const;
+
+const pipelinePolicyDecisionKeys = [
+  "outcome",
+  "decisionId",
+  "evaluatedAt",
+  "reason",
+  "constraints",
+  "risk",
+  "confirmationRequest",
+  "confirmationReceiptId",
+] as const;
+
+const safeSensitiveMetadataFieldNames = new Set([
   "rawpromptincluded",
   "fullcontextincluded",
   "rawsensitiveinputincluded",
   "credentialmaterialincluded",
   "bearermaterialincluded",
   "containsrawsensitiveinput",
+  "acceptsrawprompt",
+  "acceptsfullcontext",
+  "acceptscredentialmaterial",
+  "acceptsbearermaterial",
 ]);
 
 const forbiddenRawFieldFragments = [
   "prompt",
   "message",
   "context",
+  "screen",
+  "audio",
+  "video",
   "secret",
   "token",
+  "bearer",
   "credential",
   "password",
   "apikey",
+] as const;
+
+const mockOnlyProviderConstraints = [
+  "mock-only",
+  "policy-engine-required",
+  "redacted-summary-only",
+  "no-real-model-invocation",
+  "no-external-io",
+  "no-network",
+  "no-raw-prompt",
+  "no-full-context",
+  "no-credential-material",
+  "no-bearer-material",
+] as const;
+
+const failClosedProviderConstraints = [
+  "fail-closed",
+  "policy-engine-required",
+  "redacted-summary-only",
+  "no-real-model-invocation",
+  "no-external-io",
+  "no-network",
+  "no-raw-prompt",
+  "no-full-context",
+  "no-credential-material",
+  "no-bearer-material",
 ] as const;
 
 const defaultRedactionMetadata: ModelRedactionMetadata = {
@@ -212,6 +470,369 @@ export function createModelInputSummary(
 
 export function createModelRequest(input: unknown): ModelRequest {
   return normalizeModelRequest(input);
+}
+
+export function createModelProviderAdapterManifest(
+  input: unknown,
+): ModelProviderAdapterManifest {
+  return normalizeModelProviderAdapterManifest(input);
+}
+
+export function normalizeModelProviderAdapterManifest(
+  input: unknown,
+): ModelProviderAdapterManifest {
+  rejectForbiddenRawFields(input, "Model provider adapter manifest");
+
+  if (!isRecord(input)) {
+    throw new TypeError("Model provider adapter manifest must be an object.");
+  }
+
+  requireOnlyKeys(input, adapterManifestKeys, "Model provider adapter manifest");
+
+  const providerId = readNonEmptyString(
+    input,
+    "providerId",
+    "Model provider adapter manifest",
+  );
+  const mode = readAdapterMode(input.mode);
+  const dataBoundary = readManifestDataBoundary(input.dataBoundary);
+  const retention = readManifestRetention(input.retention);
+
+  if (input.requiresPolicy !== true) {
+    throw new TypeError(
+      "Model provider adapter manifest requiresPolicy must be true.",
+    );
+  }
+
+  if (input.requiresRedaction !== true) {
+    throw new TypeError(
+      "Model provider adapter manifest requiresRedaction must be true.",
+    );
+  }
+
+  if (input.modelInvocationPerformed !== false) {
+    throw new TypeError(
+      "Model provider adapter manifest modelInvocationPerformed must be false.",
+    );
+  }
+
+  if (input.externalIo !== false) {
+    throw new TypeError(
+      "Model provider adapter manifest externalIo must be false.",
+    );
+  }
+
+  if (input.networkCalled !== false) {
+    throw new TypeError(
+      "Model provider adapter manifest networkCalled must be false.",
+    );
+  }
+
+  if (
+    input.acceptsRawPrompt !== false ||
+    input.acceptsFullContext !== false ||
+    input.acceptsCredentialMaterial !== false ||
+    input.acceptsBearerMaterial !== false
+  ) {
+    throw new TypeError(
+      "Model provider adapter manifest must reject raw prompt, full context, credential, and bearer material.",
+    );
+  }
+
+  return {
+    providerId,
+    mode,
+    dataBoundary,
+    retention,
+    requiresPolicy: true,
+    requiresRedaction: true,
+    modelInvocationPerformed: false,
+    externalIo: false,
+    networkCalled: false,
+    acceptsRawPrompt: false,
+    acceptsFullContext: false,
+    acceptsCredentialMaterial: false,
+    acceptsBearerMaterial: false,
+  };
+}
+
+export function evaluateModelProviderAdapterForMockOnlyRequest(
+  manifestInput: unknown,
+  requestInput: unknown,
+): ModelProviderAdapterEvaluation {
+  let manifest: ModelProviderAdapterManifest;
+
+  try {
+    manifest = normalizeModelProviderAdapterManifest(manifestInput);
+  } catch (error) {
+    return blockedModelProviderAdapterEvaluation(
+      "unknown-provider",
+      "blocked",
+      "manifest_malformed",
+      [readErrorMessage(error)],
+    );
+  }
+
+  let request: ModelRequest;
+
+  try {
+    request = normalizeModelRequest(requestInput);
+  } catch (error) {
+    return blockedModelProviderAdapterEvaluation(
+      manifest.providerId,
+      manifest.mode,
+      "request_malformed",
+      [readErrorMessage(error)],
+    );
+  }
+
+  const blockedForMode = blockedReasonForAdapterMode(manifest.mode);
+  if (blockedForMode !== undefined) {
+    return blockedModelProviderAdapterEvaluation(
+      manifest.providerId,
+      manifest.mode,
+      blockedForMode,
+      [`provider mode ${manifest.mode} cannot accept a mock-only request`],
+    );
+  }
+
+  if (request.policy.outcome !== "allowed") {
+    return blockedModelProviderAdapterEvaluation(
+      manifest.providerId,
+      manifest.mode,
+      "policy_decision_not_allowed",
+      ["policy outcome must be allowed for a mock-only model request"],
+    );
+  }
+
+  if (
+    request.redaction.redacted !== true ||
+    request.redaction.rawPromptIncluded !== false ||
+    request.redaction.fullContextIncluded !== false ||
+    request.redaction.credentialMaterialIncluded !== false ||
+    request.redaction.bearerMaterialIncluded !== false ||
+    request.inputSummary.redacted !== true ||
+    request.inputSummary.containsRawSensitiveInput !== false
+  ) {
+    return blockedModelProviderAdapterEvaluation(
+      manifest.providerId,
+      manifest.mode,
+      "redaction_required",
+      ["mock-only model requests must contain redacted metadata only"],
+    );
+  }
+
+  if (request.dataBoundary !== manifest.dataBoundary) {
+    return blockedModelProviderAdapterEvaluation(
+      manifest.providerId,
+      manifest.mode,
+      "data_boundary_mismatch",
+      ["request data boundary must match the provider adapter manifest"],
+    );
+  }
+
+  if (!isWithinRetentionBoundary(request.retention, manifest.retention)) {
+    return blockedModelProviderAdapterEvaluation(
+      manifest.providerId,
+      manifest.mode,
+      "retention_exceeds_manifest",
+      ["request retention must stay within the provider adapter manifest"],
+    );
+  }
+
+  return {
+    kind: "model_provider_adapter_evaluation",
+    status: "accepted",
+    reason: "mock_only_request_accepted",
+    providerId: manifest.providerId,
+    mode: "mock_only",
+    canAcceptMockOnlyRequest: true,
+    canPerformRealInvocation: false,
+    realInvocationAvailable: false,
+    modelInvocationPerformed: false,
+    externalIo: false,
+    networkCalled: false,
+    acceptsRawPrompt: false,
+    acceptsFullContext: false,
+    acceptsCredentialMaterial: false,
+    acceptsBearerMaterial: false,
+    requiresPolicy: true,
+    requiresRedaction: true,
+    constraints: [...mockOnlyProviderConstraints],
+    diagnostics: [],
+  };
+}
+
+export function createModelRequestFromPipeline(
+  input: unknown,
+): ModelRequestPipelineResult {
+  try {
+    rejectForbiddenRawFields(input);
+
+    if (!isRecord(input)) {
+      return pipelineFailure("malformed_pipeline_input", "blocked", []);
+    }
+
+    requireOnlyKeys(input, pipelineInputKeys, "Model request pipeline input");
+
+    const id = readNonEmptyString(input, "id", "Model request pipeline input");
+    const requestedAt = readNonEmptyString(
+      input,
+      "requestedAt",
+      "Model request pipeline input",
+    );
+    const purpose = readNonEmptyString(
+      input,
+      "purpose",
+      "Model request pipeline input",
+    );
+    const scope = readNonEmptyString(
+      input,
+      "scope",
+      "Model request pipeline input",
+    );
+    const sensitivity = readSensitivity(input.sensitivity);
+    const dataBoundary = readDataBoundary(input.dataBoundary);
+    const retention = readRetention(input.retention);
+    const minimizedInput = readMinimizedModelContextSummary(
+      input.minimizedInput,
+    );
+    const redaction =
+      input.redaction === undefined
+        ? createModelRedactionMetadata()
+        : readRedactionMetadata(input.redaction);
+    const policyDecision = readPipelinePolicyDecision(input.policyDecision);
+    const permissionGrants = readPermissionGrantList(input.permissionGrants);
+    const protectedSignals = deriveProtectionSignals(
+      minimizedInput,
+      {
+        sensitivity,
+        dataBoundary,
+        retention,
+      },
+      readAdditionalProtectionSignals(input.additionalProtectionSignals),
+    );
+
+    if (
+      dataSensitivityRank[minimizedInput.sensitivity] >
+      dataSensitivityRank[sensitivity]
+    ) {
+      return pipelineFailure(
+        "input_sensitivity_exceeds_request",
+        "blocked",
+        protectedSignals,
+      );
+    }
+
+    if (
+      policyDecision?.outcome === undefined ||
+      policyDecision.evaluatedAt === undefined
+    ) {
+      return pipelineFailure(
+        "missing_policy_decision",
+        "blocked",
+        protectedSignals,
+      );
+    }
+
+    if (policyDecision.outcome !== "allowed") {
+      return pipelineFailure(
+        "policy_outcome_not_allowed",
+        policyDecision.outcome === "requires_confirmation"
+          ? "requires_confirmation"
+          : "blocked",
+        protectedSignals,
+      );
+    }
+
+    const permissionReferences = activePermissionReferences(
+      permissionGrants,
+      {
+        id,
+        scope,
+        purpose,
+        requestedAt,
+        sensitivity,
+        dataBoundary,
+        retention,
+      },
+      policyDecision.evaluatedAt,
+    );
+
+    if (permissionReferences.length === 0) {
+      return pipelineFailure(
+        "no_active_matching_permission_grant",
+        "blocked",
+        protectedSignals,
+      );
+    }
+
+    if (protectedSignals.length > 0) {
+      return pipelineFailure(
+        "protected_boundary_requires_confirmation_or_blocked",
+        "requires_confirmation",
+        protectedSignals,
+      );
+    }
+
+    const request = createModelRequest({
+      id,
+      requestedAt,
+      purpose,
+      scope,
+      sensitivity,
+      dataBoundary,
+      retention,
+      permissionReferences,
+      policyEvaluationRequired: true,
+      policy: {
+        evaluationRequired: true,
+        bypassAllowed: false,
+        outcome: "allowed",
+        ...(policyDecision.decisionId === undefined
+          ? {}
+          : { decisionId: policyDecision.decisionId }),
+        evaluatedAt: policyDecision.evaluatedAt,
+        ...(policyDecision.reason === undefined
+          ? {}
+          : { reason: policyDecision.reason }),
+        constraints: [
+          ...policyDecision.constraints,
+          "redacted-minimized-context-summary-only",
+          "model-request-contract-only",
+          "no-provider-invocation",
+        ],
+      },
+      redaction,
+      inputSummary: createModelInputSummary({
+        fieldCount: minimizedInput.fieldCount,
+        ...(minimizedInput.itemCount === undefined
+          ? {}
+          : { itemCount: minimizedInput.itemCount }),
+        ...(minimizedInput.byteCount === undefined
+          ? {}
+          : { byteCount: minimizedInput.byteCount }),
+      }),
+    });
+
+    return {
+      ok: true,
+      status: "created",
+      reason: "model_request_created",
+      request,
+      protectedSignals,
+      ...noInvocationBoundary,
+    };
+  } catch (error) {
+    return pipelineFailure(
+      error instanceof TypeError &&
+        /forbidden raw field/.test(error.message)
+        ? "forbidden_raw_input_field"
+        : "malformed_pipeline_input",
+      "blocked",
+      [],
+    );
+  }
 }
 
 export function normalizeModelRequest(input: unknown): ModelRequest {
@@ -264,12 +885,283 @@ export function normalizeModelRequest(input: unknown): ModelRequest {
   };
 }
 
+function readMinimizedModelContextSummary(
+  value: unknown,
+): MinimizedModelContextSummary {
+  if (!isRecord(value)) {
+    throw new TypeError(
+      "Model request pipeline minimizedInput must be an object.",
+    );
+  }
+
+  requireOnlyKeys(value, minimizedInputKeys, "Model request pipeline minimizedInput");
+
+  if (value.kind !== "minimized_context_summary") {
+    throw new TypeError(
+      "Model request pipeline minimizedInput.kind must be minimized_context_summary.",
+    );
+  }
+
+  if (value.redacted !== true) {
+    throw new TypeError(
+      "Model request pipeline minimizedInput.redacted must be true.",
+    );
+  }
+
+  if (value.containsRawSensitiveInput !== false) {
+    throw new TypeError(
+      "Model request pipeline minimizedInput must not contain raw sensitive input.",
+    );
+  }
+
+  return {
+    kind: "minimized_context_summary",
+    fieldCount: readCount(value, "fieldCount", true),
+    ...readOptionalCount(value, "itemCount"),
+    ...readOptionalCount(value, "byteCount"),
+    redacted: true,
+    containsRawSensitiveInput: false,
+    sensitivity: readSensitivity(value.sensitivity),
+    dataBoundary: readDataBoundary(value.dataBoundary),
+    retention: readRetention(value.retention),
+  };
+}
+
+function readPipelinePolicyDecision(
+  value: unknown,
+): (ModelRequestPipelinePolicyDecision & {
+  readonly constraints: readonly string[];
+}) | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (!isRecord(value)) {
+    throw new TypeError(
+      "Model request pipeline policyDecision must be an object.",
+    );
+  }
+
+  requireOnlyKeys(
+    value,
+    pipelinePolicyDecisionKeys,
+    "Model request pipeline policyDecision",
+  );
+
+  const outcome = readOptionalPolicyOutcome(value.outcome);
+  const decisionId = readOptionalNonEmptyString(
+    value,
+    "decisionId",
+    "Model request pipeline policyDecision",
+  );
+  const evaluatedAt = readOptionalNonEmptyString(
+    value,
+    "evaluatedAt",
+    "Model request pipeline policyDecision",
+  );
+  const reason = readOptionalNonEmptyString(
+    value,
+    "reason",
+    "Model request pipeline policyDecision",
+  );
+  const constraints =
+    value.constraints === undefined
+      ? []
+      : readStringArray(
+          value.constraints,
+          "Model request pipeline policyDecision.constraints",
+        );
+
+  return {
+    ...(outcome === undefined ? {} : { outcome }),
+    ...(decisionId === undefined ? {} : { decisionId }),
+    ...(evaluatedAt === undefined ? {} : { evaluatedAt }),
+    ...(reason === undefined ? {} : { reason }),
+    constraints,
+  };
+}
+
+function readPermissionGrantList(value: unknown): readonly unknown[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError(
+      "Model request pipeline permissionGrants must be an array.",
+    );
+  }
+
+  return value;
+}
+
+function readAdditionalProtectionSignals(
+  value: unknown,
+): readonly ModelRequestProtectionSignal[] {
+  if (value === undefined) {
+    return [];
+  }
+
+  if (!Array.isArray(value)) {
+    throw new TypeError(
+      "Model request pipeline additionalProtectionSignals must be an array.",
+    );
+  }
+
+  return value.map((item, index) => {
+    if (!isModelRequestProtectionSignal(item)) {
+      throw new TypeError(
+        `Model request pipeline additionalProtectionSignals[${index}] must be known.`,
+      );
+    }
+
+    return item;
+  });
+}
+
+function isModelRequestProtectionSignal(
+  value: unknown,
+): value is ModelRequestProtectionSignal {
+  return (
+    value === "external" ||
+    value === "high_sensitivity" ||
+    value === "retained" ||
+    value === "cross_boundary" ||
+    value === "privacy_sensitive" ||
+    value === "credential_adjacent" ||
+    value === "provider_state_change"
+  );
+}
+
+function deriveProtectionSignals(
+  minimizedInput: MinimizedModelContextSummary,
+  request: Pick<
+    ModelRequest,
+    "sensitivity" | "dataBoundary" | "retention"
+  >,
+  additionalSignals: readonly ModelRequestProtectionSignal[],
+): readonly ModelRequestProtectionSignal[] {
+  const signals: ModelRequestProtectionSignal[] = [];
+
+  if (
+    minimizedInput.dataBoundary === "external" ||
+    request.dataBoundary === "external"
+  ) {
+    signals.push("external");
+  }
+
+  if (
+    minimizedInput.sensitivity === "highly_sensitive" ||
+    request.sensitivity === "highly_sensitive"
+  ) {
+    signals.push("high_sensitivity");
+  }
+
+  if (
+    minimizedInput.dataBoundary === "local_persistent" ||
+    request.dataBoundary === "local_persistent" ||
+    minimizedInput.retention === "expires_at" ||
+    request.retention === "expires_at"
+  ) {
+    signals.push("retained");
+  }
+
+  if (minimizedInput.dataBoundary !== request.dataBoundary) {
+    signals.push("cross_boundary");
+  }
+
+  return [...new Set([...signals, ...additionalSignals])];
+}
+
+function activePermissionReferences(
+  grants: readonly unknown[],
+  request: {
+    readonly id: string;
+    readonly scope: string;
+    readonly purpose: string;
+    readonly requestedAt: string;
+    readonly sensitivity: DataSensitivity;
+    readonly dataBoundary: DataBoundary;
+    readonly retention: PermissionRetention;
+  },
+  evaluatedAt: string,
+): readonly ModelPermissionReference[] {
+  const references: ModelPermissionReference[] = [];
+  const seen = new Set<string>();
+  const permissionRequest = {
+    state: "requested" as const,
+    id: request.id,
+    scope: request.scope,
+    purpose: request.purpose,
+    requestedAt: request.requestedAt,
+    maxSensitivity: request.sensitivity,
+    dataBoundary: request.dataBoundary,
+    retention: request.retention,
+  };
+
+  for (const grant of grants) {
+    if (
+      !isPermissionGrantActiveForRequest(
+        grant,
+        permissionRequest,
+        evaluatedAt,
+      ) ||
+      !isRecord(grant) ||
+      !isNonEmptyString(grant.id) ||
+      seen.has(grant.id)
+    ) {
+      continue;
+    }
+
+    seen.add(grant.id);
+    references.push({
+      permissionGrantId: grant.id,
+      scope: request.scope,
+      purpose: request.purpose,
+    });
+  }
+
+  return references;
+}
+
+const noInvocationBoundary = {
+  modelInvocationPerformed: false,
+  providerInvoked: false,
+  externalIo: false,
+  networkCalled: false,
+  persisted: false,
+  actionExecuted: false,
+  performedEffects: [],
+} as const;
+
+function pipelineFailure(
+  reason: ModelRequestPipelineFailureReason,
+  status: ModelRequestPipelineFailClosedStatus,
+  protectedSignals: readonly ModelRequestProtectionSignal[],
+): ModelRequestPipelineResult {
+  return {
+    ok: false,
+    status,
+    reason,
+    request: null,
+    protectedSignals,
+    ...noInvocationBoundary,
+  };
+}
+
 export class NoopModelProvider implements ModelProvider {
   readonly providerId: string;
   readonly mode = "noop" as const;
 
   constructor(providerId = "noop-model-provider") {
     this.providerId = providerId;
+  }
+
+  getProviderManifest(): ModelProviderAdapterManifest {
+    return createModelProviderAdapterManifest(
+      modelProviderAdapterManifestInput({
+        providerId: this.providerId,
+        mode: "unavailable",
+        dataBoundary: "local_ephemeral",
+        retention: "session",
+      }),
+    );
   }
 
   async generate(request: ModelRequest): Promise<ModelResponse> {
@@ -293,8 +1185,30 @@ export class MockModelProvider implements ModelProvider {
     this.providerId = providerId;
   }
 
+  getProviderManifest(): ModelProviderAdapterManifest {
+    return createModelProviderAdapterManifest(
+      modelProviderAdapterManifestInput({
+        providerId: this.providerId,
+        mode: "mock_only",
+        dataBoundary: "local_ephemeral",
+        retention: "session",
+      }),
+    );
+  }
+
   async generate(request: ModelRequest): Promise<ModelResponse> {
     const normalized = normalizeModelRequest(request);
+    const evaluation = evaluateModelProviderAdapterForMockOnlyRequest(
+      this.getProviderManifest(),
+      normalized,
+    );
+
+    if (!evaluation.canAcceptMockOnlyRequest) {
+      throw new TypeError(
+        `Mock model provider cannot accept request: ${evaluation.reason}.`,
+      );
+    }
+
     const itemCount = normalized.inputSummary.itemCount ?? 0;
     const byteCount = normalized.inputSummary.byteCount ?? 0;
 
@@ -347,6 +1261,7 @@ function createModelResponse(
     invocation: {
       mode,
       externalIo: false,
+      networkCalled: false,
       retainsInput: false,
       acceptsRawPrompt: false,
       acceptsFullContext: false,
@@ -354,6 +1269,35 @@ function createModelResponse(
       acceptsBearerMaterial: false,
     },
     modelInvocationPerformed: false,
+    externalIo: false,
+    networkCalled: false,
+    acceptsRawPrompt: false,
+    acceptsFullContext: false,
+    acceptsCredentialMaterial: false,
+    acceptsBearerMaterial: false,
+  };
+}
+
+function modelProviderAdapterManifestInput(input: {
+  readonly providerId: string;
+  readonly mode: ModelProviderAdapterMode;
+  readonly dataBoundary: DataBoundary;
+  readonly retention: PermissionRetention;
+}): ModelProviderAdapterManifest {
+  return {
+    providerId: input.providerId,
+    mode: input.mode,
+    dataBoundary: input.dataBoundary,
+    retention: input.retention,
+    requiresPolicy: true,
+    requiresRedaction: true,
+    modelInvocationPerformed: false,
+    externalIo: false,
+    networkCalled: false,
+    acceptsRawPrompt: false,
+    acceptsFullContext: false,
+    acceptsCredentialMaterial: false,
+    acceptsBearerMaterial: false,
   };
 }
 
@@ -525,6 +1469,94 @@ function readRetention(value: unknown): PermissionRetention {
   return value as PermissionRetention;
 }
 
+function readAdapterMode(value: unknown): ModelProviderAdapterMode {
+  if (!modelProviderAdapterModes.includes(value as ModelProviderAdapterMode)) {
+    throw new TypeError(
+      "Model provider adapter manifest mode must be unavailable, mock_only, policy_required, blocked, paused, or revoked.",
+    );
+  }
+
+  return value as ModelProviderAdapterMode;
+}
+
+function readManifestDataBoundary(value: unknown): DataBoundary {
+  if (!dataBoundaries.includes(value as DataBoundary)) {
+    throw new TypeError(
+      "Model provider adapter manifest dataBoundary must be a known data boundary.",
+    );
+  }
+
+  return value as DataBoundary;
+}
+
+function readManifestRetention(value: unknown): PermissionRetention {
+  if (!permissionRetentions.includes(value as PermissionRetention)) {
+    throw new TypeError(
+      "Model provider adapter manifest retention must be a known retention value.",
+    );
+  }
+
+  return value as PermissionRetention;
+}
+
+function blockedReasonForAdapterMode(
+  mode: ModelProviderAdapterMode,
+): Exclude<
+  ModelProviderAdapterEvaluationReason,
+  "mock_only_request_accepted"
+> | undefined {
+  switch (mode) {
+    case "mock_only":
+      return undefined;
+    case "unavailable":
+      return "provider_unavailable";
+    case "policy_required":
+      return "provider_policy_required";
+    case "blocked":
+      return "provider_blocked";
+    case "paused":
+      return "provider_paused";
+    case "revoked":
+      return "provider_revoked";
+  }
+}
+
+function blockedModelProviderAdapterEvaluation(
+  providerId: string,
+  mode: ModelProviderAdapterMode,
+  reason: Exclude<
+    ModelProviderAdapterEvaluationReason,
+    "mock_only_request_accepted"
+  >,
+  diagnostics: readonly string[],
+): ModelProviderAdapterEvaluation {
+  return {
+    kind: "model_provider_adapter_evaluation",
+    status: "blocked",
+    reason,
+    providerId,
+    mode,
+    canAcceptMockOnlyRequest: false,
+    canPerformRealInvocation: false,
+    realInvocationAvailable: false,
+    modelInvocationPerformed: false,
+    externalIo: false,
+    networkCalled: false,
+    acceptsRawPrompt: false,
+    acceptsFullContext: false,
+    acceptsCredentialMaterial: false,
+    acceptsBearerMaterial: false,
+    requiresPolicy: true,
+    requiresRedaction: true,
+    constraints: [...failClosedProviderConstraints],
+    diagnostics: [...diagnostics],
+  };
+}
+
+function readErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "unknown model provider error";
+}
+
 function readOptionalPolicyOutcome(value: unknown): PolicyOutcome | undefined {
   if (value === undefined) {
     return undefined;
@@ -565,7 +1597,10 @@ function clonePolicyMetadata(policy: ModelPolicyMetadata): ModelPolicyMetadata {
   };
 }
 
-function rejectForbiddenRawFields(value: unknown): void {
+function rejectForbiddenRawFields(
+  value: unknown,
+  label = "Model request",
+): void {
   const seen = new WeakSet<object>();
   const visit = (candidate: unknown, path: string): void => {
     if (typeof candidate !== "object" || candidate === null) {
@@ -586,7 +1621,7 @@ function rejectForbiddenRawFields(value: unknown): void {
     for (const [key, nested] of Object.entries(candidate)) {
       if (isForbiddenRawFieldName(key)) {
         throw new TypeError(
-          `Model request contains forbidden raw field ${path}.${key}.`,
+          `${label} contains forbidden raw field ${path}.${key}.`,
         );
       }
 
@@ -600,7 +1635,7 @@ function rejectForbiddenRawFields(value: unknown): void {
 function isForbiddenRawFieldName(key: string): boolean {
   const normalized = normalizeFieldName(key);
 
-  if (safeRedactionFieldNames.has(normalized)) {
+  if (safeSensitiveMetadataFieldNames.has(normalized)) {
     return false;
   }
 

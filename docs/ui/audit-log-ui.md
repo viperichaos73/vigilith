@@ -83,6 +83,35 @@ separate. `TracePolicySnapshot.outcome` remains one of `blocked`,
 `denied`, and `dry_run` are derived display outcomes only and must not be fed
 back into policy or execution decisions.
 
+## Model Invocation Preview
+
+The UI may show a framework-neutral model invocation preview for audit and
+readiness review, but the preview is not a provider call and is not evidence
+that a model ran. It may display `unavailable`, `mock-only`,
+`awaiting_policy`, and `blocked` rows so reviewers can see how future model
+work would be audited before any live integration exists.
+
+Every model invocation preview row must include:
+
+- `providerId`
+- `status`
+- `policyOutcome`
+- `redactionStatus`
+- `rawPromptIncluded: false`
+- `fullContextIncluded: false`
+- `modelInvocationPerformed: false`
+- `externalIo: false`
+- `retention`
+- `dataBoundary`
+
+Preview rows must stay redacted and minimized. They must not contain raw
+prompts, full context, messages, screen content, audio, video, credentials,
+tokens, token balances, or unredacted sensitive data. They must not create a
+confirmation receipt, action record, adapter call, executor call, external
+transmission, persistent store, or performed effects. Any future real model
+request must still be evaluated by policy immediately before invocation and
+must use the provider-neutral redaction and retention contracts.
+
 Approval, revoke, and pause trace events are still intent records. Approval
 events must show `approvalDoesNotExecute: true`, `wouldExecuteAction: false`,
 and zero performed effects. Revoke and pause events remain visible even when

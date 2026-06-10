@@ -304,6 +304,12 @@ test("mock agent kernel inspector keeps the full chain synthetic and dry-run onl
   assert.equal(model.invocationSummary.adapterInvocationCount, 0);
   assert.equal(model.invocationSummary.externalRuntimeInvocationCount, 0);
   assert.equal(model.invocationSummary.executorInvocationCount, 0);
+  assert.equal(
+    model.modelInvocationPreviews.every(
+      (preview) => preview.modelInvocationPerformed === false,
+    ),
+    true,
+  );
 
   assert.equal(model.plannerDraft.boundary.planOnly, true);
   assert.equal(model.plannerDraft.boundary.modelInvocationAllowed, false);
@@ -345,6 +351,39 @@ test("mock agent kernel inspector keeps the full chain synthetic and dry-run onl
     assert.equal(node.resultStatus, "dry_run");
     assert.ok(node.constraints.includes("no-execution"));
   }
+});
+
+test("mock model invocation previews cover audit states without invoking models", () => {
+  const previews = mockAgentKernelInspectorModel.modelInvocationPreviews;
+
+  assert.deepEqual(
+    previews.map((preview) => preview.status),
+    ["unavailable", "mock-only", "awaiting_policy", "blocked"],
+  );
+
+  for (const preview of previews) {
+    assert.ok(preview.providerId.length > 0, preview.id);
+    assert.ok(preview.summary.length > 0, preview.id);
+    assert.ok(preview.relatedIds.length > 0, preview.id);
+    assert.equal(preview.redactionStatus, "redacted_metadata_only", preview.id);
+    assert.equal(preview.rawPromptIncluded, false, preview.id);
+    assert.equal(preview.fullContextIncluded, false, preview.id);
+    assert.equal(preview.rawSensitiveInputIncluded, false, preview.id);
+    assert.equal(preview.rawSensitiveOutputIncluded, false, preview.id);
+    assert.equal(preview.modelInvocationPerformed, false, preview.id);
+    assert.equal(preview.externalIo, false, preview.id);
+    assert.equal(preview.sensitiveDetailsRedacted, true, preview.id);
+    assert.equal(preview.confirmationReceiptCreated, false, preview.id);
+    assert.equal(preview.actionExecuted, false, preview.id);
+    assert.equal(preview.adapterCalled, false, preview.id);
+    assert.equal(preview.executorCalled, false, preview.id);
+    assert.deepEqual(preview.performedEffects, [], preview.id);
+  }
+
+  assert.equal(
+    mockAgentKernelInspectorModel.invocationSummary.modelInvocationCount,
+    0,
+  );
 });
 
 test("mock agent kernel policy dry run and trace summary cannot imply execution", () => {
@@ -841,6 +880,7 @@ test("agent kernel inspector renderer shows only synthetic dry-run chain", () =>
     "Inspector boundary",
     "Planner draft",
     "Capability lookup",
+    "Model invocation preview",
     "Task graph nodes",
     "Policy/dry-run result",
     "Runtime audit trace summary",
@@ -858,6 +898,12 @@ test("agent kernel inspector renderer shows only synthetic dry-run chain", () =>
     "no adapter",
     "no model",
     "no execution",
+    "mock-only/unavailable",
+    "no model invocation",
+    "redacted metadata only",
+    "rawPromptIncluded: false",
+    "fullContextIncluded: false",
+    "modelInvocationPerformed: false",
     "Model invocation allowed</dt><dd>false</dd>",
     "Adapter invocation allowed</dt><dd>false</dd>",
     "Action execution allowed</dt><dd>false</dd>",
@@ -874,6 +920,15 @@ test("agent kernel inspector renderer shows only synthetic dry-run chain", () =>
     "Raw sensitive content included</dt><dd>false</dd>",
   ]) {
     assert.match(html, new RegExp(requiredText, "i"));
+  }
+
+  for (const status of [
+    "unavailable",
+    "mock-only",
+    "awaiting policy",
+    "blocked",
+  ]) {
+    assert.match(html, new RegExp(status, "i"));
   }
 
   assertAgentKernelInspectorSafetyCopy(html);

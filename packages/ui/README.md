@@ -94,13 +94,22 @@ action execution", and "approval does not execute" in the generated page.
 `AgentKernelInspectorModel` is a framework-neutral presentation contract for
 debugging the dry-run agent-kernel chain. It displays planner draft metadata,
 provider-neutral capability lookup results, task graph nodes, policy/dry-run
-result, and runtime audit trace summary. The model and renderer are
+result, model invocation preview rows, and runtime audit trace summary. The
+model and renderer are
 synthetic/dry-run only: `realRunnerConnected`, `realSensingAvailable`,
 `modelInvocationAllowed`, `adapterInvocationAllowed`,
 `actionExecutionAllowed`, `remoteTransmissionAllowed`, and
 `sensitivePersistenceAllowed` are all `false`. Review controls are disabled
 `emit_intent_only` controls with `approvalDoesNotExecute: true` and
 `wouldExecuteAction: false`.
+
+`ModelInvocationPreviewAuditModel` is a provider-neutral UI/audit preview for
+future model invocation states. It can display `unavailable`, `mock-only`,
+`awaiting_policy`, and `blocked` rows with provider id, policy outcome,
+redaction status, retention, and data boundary. It is not a model response:
+`rawPromptIncluded`, `fullContextIncluded`, `modelInvocationPerformed`, and
+`externalIo` are always `false`, and preview rows never create receipts,
+execute actions, call adapters, call executors, or record performed effects.
 
 `renderAgentKernelInspectorHtml` emits inert static HTML for local inspection
 of `AgentKernelInspectorModel`. It includes no scripts and must continue to
@@ -215,6 +224,8 @@ synthetic UI state reports only a maximum sensitivity summary and keeps
   `DevUiConfirmationReviewStateModel`, `createDevUiStateMachineState`,
   `applyDevUiIntent`, and `defaultDevUiScenarios`
 - `AgentKernelInspectorModel` and related agent-kernel inspector view models
+- `ModelInvocationPreviewAuditModel` and related model invocation preview
+  view models
 - `mockAgentKernelInspectorModel`
 - `RuntimeReadinessDashboardViewModel` and related readiness dashboard view
   models

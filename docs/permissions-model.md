@@ -204,13 +204,59 @@ summary. Raw prompts, full context, messages, screen content, audio, video,
 credentials, secrets, tokens, token balances, and unredacted sensitive input
 are rejected by the request normalizer and by the noop/mock providers.
 
+The package also exposes a metadata-only pipeline helper for converting a
+minimized redacted context summary plus current permission grants and a policy
+decision into a `ModelRequest`. It creates a request only when policy is
+`allowed`, an active grant exact-matches the request, and the boundary is local
+ephemeral, non-retained, non-highly-sensitive, and not cross-boundary or
+privacy/credential/provider-state changing. Protected or non-allowed cases
+return fail-closed metadata and do not invoke a provider.
+
 The current providers are `NoopModelProvider` and `MockModelProvider`.
 `MockModelProvider` returns deterministic synthetic output derived from safe
 summary counts only. Both providers set `modelInvocationPerformed: false`,
-perform no external I/O, retain no input, and do not authorize action
-execution. Real model provider adapters must live outside provider-neutral core
-packages and satisfy [security-readiness.md](security-readiness.md) before any
-invocation path is added.
+`externalIo: false`, `networkCalled: false`, retain no input, reject raw
+prompt/full-context/credential/bearer material, and do not authorize action
+execution.
+
+The package also defines future adapter-boundary manifests with provider
+states `unavailable`, `mock_only`, `policy_required`, `blocked`, `paused`, and
+`revoked`. These manifests are metadata only. They must require policy and
+redaction, reject provider-specific secret fields, and declare no real
+invocation, no external I/O, no network, no raw prompt, no full context, no
+credential material, and no bearer material. The mock-only evaluator accepts
+only redacted requests with an allowed policy outcome, matching data boundary,
+and retention within the manifest boundary; every other state or malformed
+input fails closed. Real model provider adapters must live outside
+provider-neutral core packages and satisfy
+[security-readiness.md](security-readiness.md) before any invocation path is
+added.
+
+## Credential Boundary Contracts
+
+`@vigilith/core` defines provider-neutral API key, secret, and credential
+boundary contracts only. `SecretReference` is an opaque identifier for future
+composition; it cannot carry a raw secret value and must report
+`rawSecretIncluded: false` and `secretMaterialReturned: false`.
+`CredentialBoundary` explicitly marks ambient context, environment variables,
+files, OS keychains, logs, model prompts, memory raw content, secret stores,
+persistence, and network access as unavailable.
+
+`SecretAccessRequest` must include an opaque reference, the credential
+boundary, an active permission grant, a current policy evaluation, and redacted
+audit metadata. `evaluateSecretAccessRequest()` projects the request into the
+permission lifecycle evaluator and fails closed for missing, malformed,
+future-dated, revoked, expired, purpose-mismatched, scope-mismatched,
+sensitivity-mismatched, data-boundary-mismatched, or retention-mismatched
+grants. Policy metadata must require evaluation, forbid bypass, be current for
+the request, and have outcome `allowed`; `requires_confirmation` remains
+blocked until a later policy reevaluation produces an allowed decision.
+
+This boundary does not authorize raw credential disclosure, read
+`process.env`, read files, connect an OS keychain, store secrets, call a secret
+manager, send network traffic, or invoke a provider. Every
+`SecretAccessDecision`, including an allowed decision, keeps
+`rawSecretIncluded: false` and `secretMaterialReturned: false`.
 
 ## Runtime Audit Trace
 

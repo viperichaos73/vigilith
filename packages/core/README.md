@@ -11,6 +11,8 @@ Provider-neutral contracts for composing Vigilith's ambient agent loop.
   action, policy, permission, and UI-intent records through stable identifiers.
 - Define runtime readiness gates and milestone maps for real sensing, model
   invocation, adapter I/O, persistent memory, and action execution.
+- Define a provider-neutral API key, secret, and credential boundary contract
+  that permits opaque references only and never returns secret material.
 - Provide deterministic test doubles that never capture, transmit, execute, or
   retain real user data.
 - Remain free of concrete providers, sensors, policy engines, storage engines,
@@ -84,6 +86,26 @@ Pause and revoke transitions are explicit: `stopRuntimeReadinessGate` and
 contracts. They do not connect Tauri, Electron, operating-system APIs, sensor
 APIs, model providers, adapters, stores, or executors.
 
+## Credential Boundary
+
+`SecretReference`, `CredentialBoundary`, `SecretAccessRequest`, and
+`SecretAccessDecision` define the provider-neutral boundary for future API key,
+secret, and credential use. This is not a secret manager, environment reader,
+OS keychain adapter, credential store, network client, or provider adapter. It
+does not read `process.env`, files, operating-system keychains, logs, model
+prompts, ambient context, or memory raw content; it also does not persist,
+transmit, or return any secret value.
+
+Secret access requests carry only an opaque `SecretReference`, an explicit
+`CredentialBoundary`, a permission grant, policy-evaluation metadata, and
+redacted audit metadata. `evaluateSecretAccessRequest()` fails closed unless
+the permission grant is active for the exact purpose, scope, sensitivity, data
+boundary, and retention; the policy evaluation is current and `allowed`; and
+audit metadata is present and redacted. Missing, revoked, expired, future,
+mismatched, malformed, or bypass-shaped inputs are blocked. Every decision,
+including allowed decisions, reports `rawSecretIncluded: false` and
+`secretMaterialReturned: false`.
+
 ## Data And Retention
 
 Context and proposed action inputs may contain sensitive user data. Callers
@@ -98,6 +120,9 @@ separate policy-controlled design.
 - Capturing screen, microphone, camera, chat, or device data.
 - Authorizing or executing actions.
 - Sending messages, issuing network requests, or running system commands.
+- Reading environment variables, files, OS keychains, logs, model prompts,
+  ambient context, or memory raw content to obtain API keys or credentials.
+- Storing, brokering, decrypting, returning, or managing secret material.
 - Defining provider-specific integrations or concrete storage.
 
 Domain-specific behavior belongs in its owning package. Composition and

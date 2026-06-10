@@ -8,6 +8,8 @@ import type {
   AgentKernelRuntimeAuditTraceTimelineItemModel,
   AgentKernelTaskGraphNodeModel,
   AuditOutcome,
+  ModelInvocationPreviewAuditModel,
+  ModelInvocationPreviewStatus,
   PolicyOutcome,
   UiRiskLevel,
 } from "./view-models.js";
@@ -452,6 +454,7 @@ export function renderAgentKernelInspectorHtml(
     <div class="grid">
       <div class="column">
         ${renderBoundaryPanel(model)}
+        ${renderModelInvocationPreviews(model)}
         ${renderPlannerDraft(model)}
         ${renderCapabilityLookups(model)}
       </div>
@@ -490,6 +493,42 @@ function renderBoundaryPanel(model: AgentKernelInspectorModel): string {
       ["Executor invocation count", String(model.invocationSummary.executorInvocationCount)],
     ])}`,
   );
+}
+
+function renderModelInvocationPreviews(
+  model: AgentKernelInspectorModel,
+): string {
+  const rows = model.modelInvocationPreviews
+    .map(renderModelInvocationPreviewRow)
+    .join("");
+
+  return panel(
+    "Model invocation preview",
+    `${badge("mock-only/unavailable", "dry-run")}${badge("no model invocation", "safe")}${badge("redacted metadata only", "safe")}`,
+    `<p class="summary">These provider-neutral rows preview audit states for future model work only. They are not model responses and do not call a provider, expose raw prompts, include full context, create receipts, or produce action effects.</p>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Provider/status</th>
+          <th>Policy/redaction</th>
+          <th>Data boundary</th>
+          <th>Non-execution proof</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`,
+  );
+}
+
+function renderModelInvocationPreviewRow(
+  preview: ModelInvocationPreviewAuditModel,
+): string {
+  return `<tr>
+    <td>${escapeHtml(preview.providerId)}<br>${badge(formatLabel(preview.status), toneForModelPreviewStatus(preview.status))}<br><span class="summary">${escapeHtml(preview.summary)}</span></td>
+    <td>${escapeHtml(`policy outcome: ${formatLabel(preview.policyOutcome)}`)}<br>${escapeHtml(`redaction: ${formatLabel(preview.redactionStatus)}`)}<br>${escapeHtml(`audit outcome: ${formatLabel(preview.auditOutcome)}`)}</td>
+    <td>${escapeHtml(`${formatLabel(preview.dataBoundary)} / ${formatLabel(preview.retention)}`)}<br>${escapeHtml(`externalIo: ${String(preview.externalIo)}`)}</td>
+    <td>${escapeHtml(`rawPromptIncluded: ${String(preview.rawPromptIncluded)}, fullContextIncluded: ${String(preview.fullContextIncluded)}, modelInvocationPerformed: ${String(preview.modelInvocationPerformed)}, confirmationReceiptCreated: ${String(preview.confirmationReceiptCreated)}, actionExecuted: ${String(preview.actionExecuted)}, performedEffects: ${String(preview.performedEffects.length)}`)}</td>
+  </tr>`;
 }
 
 function renderPlannerDraft(model: AgentKernelInspectorModel): string {
@@ -845,6 +884,20 @@ function toneForTaskStatus(status: string): InspectorBadgeTone {
   }
 
   if (status === "review_required") {
+    return "review";
+  }
+
+  return "dry-run";
+}
+
+function toneForModelPreviewStatus(
+  status: ModelInvocationPreviewStatus,
+): InspectorBadgeTone {
+  if (status === "blocked" || status === "unavailable") {
+    return "blocked";
+  }
+
+  if (status === "awaiting_policy") {
     return "review";
   }
 

@@ -23,9 +23,10 @@ integration; it does not make a capability ready. Missing milestone conditions
 add `milestone_incomplete`, and pause, revoke, and blocked transitions must
 keep `canAcceptFutureWork: false`.
 
-The readiness gates are contracts only. They must not connect Tauri,
-Electron, operating-system APIs, sensor APIs, model providers, adapter I/O,
-persistent stores, or action executors.
+The readiness gates and credential boundary contracts are contracts only. They
+must not connect Tauri, Electron, operating-system APIs, sensor APIs, model
+providers, adapter I/O, persistent stores, secret stores, environment readers,
+OS keychains, network clients, or action executors.
 
 ## Readiness Milestone Contract
 
@@ -162,7 +163,12 @@ Entry conditions:
   authentication, data destinations, retention, rate limits, failure modes,
   trust boundary, license status, and non-goals.
 - Credentials and tokens are obtained only through explicit account connection
-  or secret provisioning flows, never from ambient context or logs.
+  or secret provisioning flows, never from ambient context, environment
+  variables, files, OS keychains, logs, model prompts, or memory raw content.
+- Any future credential use must pass through a provider-neutral secret
+  boundary that accepts only opaque references, requires an active permission
+  grant, current policy evaluation, and redacted audit metadata, and always
+  reports `rawSecretIncluded: false` and `secretMaterialReturned: false`.
 - Outbound data is minimized, sensitivity-labeled, and checked against the
   grant's destination and data-boundary rules before transmission.
 - Inbound events from adapters cannot execute actions directly. They may only
@@ -192,13 +198,21 @@ Current implementation status: `@vigilith/model-provider` defines
 provider-neutral metadata contracts and noop/mock implementations only. Its
 providers validate redacted metadata, reject raw prompts/full context/secret
 or token-like fields, return deterministic synthetic output, and always set
-`modelInvocationPerformed: false`.
+`modelInvocationPerformed: false`, `externalIo: false`, and
+`networkCalled: false`. The package also defines a future adapter manifest and
+mock-only evaluator with provider states `unavailable`, `mock_only`,
+`policy_required`, `blocked`, `paused`, and `revoked`; these are metadata
+states only and do not connect a provider.
 
 Entry conditions:
 
 - Provider-specific model code, endpoints, SDKs, credentials, rate limits, and
   prompt-format details stay in `adapters/` or `services`. Provider-neutral
   packages may define only metadata contracts.
+- Provider adapter manifests remain provider-neutral and must explicitly
+  declare policy required, redaction required, no real invocation, no external
+  I/O, no network call, no raw prompt, no full context, no credential material,
+  and no bearer material.
 - The model destination, data categories, prompt/output retention, provider
   retention behavior, and trust boundary are documented before invocation is
   enabled.

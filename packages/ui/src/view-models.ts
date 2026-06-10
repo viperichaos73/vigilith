@@ -52,6 +52,56 @@ export type PolicyAuditOutcome = Extract<
   "allowed" | "asked" | "denied"
 >;
 
+export type ModelInvocationPreviewStatus =
+  | "unavailable"
+  | "mock-only"
+  | "awaiting_policy"
+  | "blocked";
+
+export type ModelInvocationPreviewPolicyOutcome =
+  | PolicyOutcome
+  | "not_evaluated";
+
+export type ModelInvocationPreviewRedactionStatus =
+  "redacted_metadata_only";
+
+export type ModelInvocationPreviewRetention =
+  | "do_not_store"
+  | "session"
+  | "expires_at";
+
+export type ModelInvocationPreviewDataBoundary =
+  | "local_ephemeral"
+  | "local_persistent"
+  | "external";
+
+export interface ModelInvocationPreviewAuditModel {
+  readonly id: string;
+  readonly providerId: string;
+  readonly status: ModelInvocationPreviewStatus;
+  readonly policyOutcome: ModelInvocationPreviewPolicyOutcome;
+  readonly policyDecisionId?: string;
+  readonly redactionStatus: ModelInvocationPreviewRedactionStatus;
+  readonly rawPromptIncluded: false;
+  readonly fullContextIncluded: false;
+  readonly rawSensitiveInputIncluded: false;
+  readonly rawSensitiveOutputIncluded: false;
+  readonly modelInvocationPerformed: false;
+  readonly externalIo: false;
+  readonly retention: ModelInvocationPreviewRetention;
+  readonly dataBoundary: ModelInvocationPreviewDataBoundary;
+  readonly auditCategory: "system" | "policy";
+  readonly auditOutcome: AuditOutcome;
+  readonly relatedIds: readonly string[];
+  readonly sensitiveDetailsRedacted: true;
+  readonly confirmationReceiptCreated: false;
+  readonly actionExecuted: false;
+  readonly adapterCalled: false;
+  readonly executorCalled: false;
+  readonly performedEffects: readonly [];
+  readonly summary: string;
+}
+
 export function policyOutcomeToUiState(
   outcome: PolicyOutcome,
 ): PolicyOutcomeUiState {
@@ -777,6 +827,7 @@ export interface AgentKernelInspectorModel {
   readonly capabilityLookups: readonly AgentKernelCapabilityLookupModel[];
   readonly taskGraph: AgentKernelTaskGraphModel;
   readonly policyDryRun: AgentKernelPolicyDryRunResultModel;
+  readonly modelInvocationPreviews: readonly ModelInvocationPreviewAuditModel[];
   readonly runtimeAuditTrace: AgentKernelRuntimeAuditTraceSummaryModel;
   readonly reviewControls: AgentKernelInspectorReviewControlsModel;
 }
